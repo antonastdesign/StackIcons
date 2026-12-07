@@ -73,7 +73,7 @@ impl eframe::App for DockApp {
         let btn_size = 44.0;
         let gap = 6.0;
         let padding = 8.0;
-        let settings_extra = 44.0;
+        let settings_extra = 54.0;
 
         let length = padding * 2.0
             + item_count as f32 * btn_size
@@ -236,13 +236,13 @@ impl eframe::App for DockApp {
                             egui::StrokeKind::Inside,
                         );
                     }
-                    ui.painter().text(
-                        gear_rect.center(),
-                        egui::Align2::CENTER_CENTER,
-                        "⚙",
-                        egui::FontId::proportional(17.0),
-                        palette.text_secondary,
-                    );
+                                       let gear_color = if gear_resp.hovered() {
+                        palette.text_primary
+                    } else {
+                        palette.text_secondary
+                    };
+                    paint_winui_gear(ui.painter(), gear_rect.center(), 8.5, gear_color);
+
                     if gear_resp.clicked() {
                         open_settings_clicked = true;
                     }
@@ -347,4 +347,30 @@ SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
 );
 }
 }
+}
+/// Отрисовывает векторную контурную шестерёнку в стиле Fluent / WinUI 3
+fn paint_winui_gear(painter: &egui::Painter, center: Pos2, radius: f32, color: Color32) {
+    let teeth = 8;
+    let steps = teeth * 4;
+    let r_outer = radius;
+    let r_inner = radius * 0.76;
+    let mut pts = Vec::with_capacity(steps);
+
+    for i in 0..steps {
+        let angle = (i as f32 / steps as f32) * std::f32::consts::TAU;
+        let phase = i % 4;
+        let r = if phase == 0 || phase == 1 {
+            r_outer
+        } else {
+            r_inner
+        };
+        pts.push(Pos2::new(
+            center.x + r * angle.cos(),
+            center.y + r * angle.sin(),
+        ));
+    }
+
+    let stroke = Stroke::new(1.35, color);
+    painter.add(egui::epaint::PathShape::closed_line(pts, stroke));
+    painter.circle_stroke(center, radius * 0.34, stroke);
 }

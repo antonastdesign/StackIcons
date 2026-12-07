@@ -8,9 +8,11 @@ use std::process::Command;
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::{BOOL, HWND, LPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, SetWindowLongPtrW, SetWindowPos,
-    GWLP_HWNDPARENT, HWND_BOTTOM, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
+    EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, SetForegroundWindow,
+    SetWindowLongPtrW, SetWindowPos, ShowWindow, GWLP_HWNDPARENT, HWND_BOTTOM, SWP_NOACTIVATE,
+    SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_RESTORE,
 };
+
 
 pub struct DockApp {
     config: AppConfig,
@@ -36,11 +38,23 @@ impl DockApp {
         }
     }
 
-    fn open_settings(&self) {
+        fn open_settings(&self) {
+        unsafe {
+            let title = wide_literal("Stack Icons — Менеджер иконок программ для рабочего стола");
+            if let Ok(hwnd) = FindWindowW(PCWSTR::null(), PCWSTR(title.as_ptr())) {
+                if !hwnd.is_invalid() {
+                    let _ = ShowWindow(hwnd, SW_RESTORE);
+                    let _ = SetForegroundWindow(hwnd);
+                    return;
+                }
+            }
+        }
+
         if let Ok(exe) = std::env::current_exe() {
             let _ = Command::new(exe).spawn();
         }
     }
+
 }
 
 impl eframe::App for DockApp {

@@ -74,7 +74,6 @@ fn main() -> eframe::Result<()> {
                 viewport: egui::ViewportBuilder::default()
                     .with_decorations(false)
                     .with_transparent(true)
-                    .with_always_on_top()
                     .with_taskbar(false)
                     .with_inner_size(egui::vec2(200.0, 200.0)),
                 ..Default::default()

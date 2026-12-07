@@ -5,11 +5,18 @@ use crate::layout::get_cursor_and_work_area;
 use crate::theme_winui::{apply_theme_preference, WinUiPalette};
 use egui::{Color32, CornerRadius, Pos2, Rect, Sense, Stroke, Vec2};
 use std::process::Command;
+use windows::core::PCWSTR;
+use windows::Win32::Foundation::{BOOL, HWND, LPARAM};
+use windows::Win32::UI::WindowsAndMessaging::{
+    EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, SetWindowLongPtrW, SetWindowPos,
+    GWLP_HWNDPARENT, HWND_BOTTOM, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
+};
 
 pub struct DockApp {
     config: AppConfig,
     icon_cache: IconCache,
     positioned: bool,
+    desktop_attached: bool,
 }
 
 impl DockApp {
@@ -19,6 +26,7 @@ impl DockApp {
             config,
             icon_cache: IconCache::default(),
             positioned: false,
+            desktop_attached: false,
         }
     }
 
@@ -41,7 +49,6 @@ impl eframe::App for DockApp {
     }
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        // Перечитываем конфиг, если пользователь изменил настройки
         let fresh = AppConfig::load();
         if !fresh.dock_mode {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -107,6 +114,15 @@ impl eframe::App for DockApp {
             self.positioned = true;
         }
 
+        // Привязываем окно Дока к рабочему столу, чтобы оно было видно только на нём
+        if !self.desktop_attached {
+            if attach_dock_to_desktop() {
+                self.desktop_attached = true;
+            }
+        } else {
+            keep_dock_on_desktop_layer();
+        }
+
         let is_dark = ctx.style().visuals.dark_mode;
         let palette = WinUiPalette::from_dark_mode(is_dark);
         let exe_path = std::env::current_exe().unwrap_or_default();
@@ -116,7 +132,6 @@ impl eframe::App for DockApp {
             .show(ctx, |ui| {
                 let panel_rect = ui.max_rect().shrink(1.0);
 
-                // Строго стиль WinUI 3: скруглённая панель 10 px с обводкой 1 px
                 ui.painter().rect(
                     panel_rect,
                     CornerRadius::same(10),
@@ -125,7 +140,6 @@ impl eframe::App for DockApp {
                     egui::StrokeKind::Inside,
                 );
 
-                // Контекстное меню по правому клику на Док
                 let bg_resp =
                     ui.interact(panel_rect, ui.id().with("dock_ctx_menu"), Sense::click());
                 bg_resp.context_menu(|ui| {
@@ -141,7 +155,7 @@ impl eframe::App for DockApp {
                 let inner = panel_rect.shrink(padding - 1.0);
                 let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner));
 
-                                let stacks_snapshot = self.config.stacks.clone();
+                let stacks_snapshot = self.config.stacks.clone();
                 let mut stack_to_open: Option<String> = None;
                 let mut open_settings_clicked = false;
 
@@ -182,7 +196,6 @@ impl eframe::App for DockApp {
                         resp.on_hover_text(&stack.name);
                     }
 
-                    // Разделитель и кнопка настроек WinUI
                     let (sep_rect, _) = ui.allocate_exact_size(
                         if is_horizontal {
                             Vec2::new(8.0, btn_size)
@@ -241,16 +254,94 @@ impl eframe::App for DockApp {
                 } else {
                     child.vertical(|ui| {
                         ui.spacing_mut().item_spacing = Vec2::splat(gap);
-                        render_items(ui, &mut self.icon_cache);
-                    });
-                }
-
-                if let Some(id) = stack_to_open {
-                    self.open_stack(&id);
-                }
-                if open_settings_clicked {
-                    self.open_settings();
-                }
-            });
-    }
+render_items(ui, &mut self.icon_cache);
+});
+}
+if let Some(id) = stack_to_open {
+self.open_stack(&id);
+}
+if open_settings_clicked {
+self.open_settings();
+}
+});
+}
+}
+fn wide_literal(s: &str) -> Vec<u16> {
+s.encode_utf16().chain(std::iter::once(0)).collect()
+}
+/// Находит окно нашего Дока по заголовку "StackDock"
+unsafe fn find_stack_dock_hwnd() -> Option<HWND> {
+let title = wide_literal("StackDock");
+let hwnd = FindWindowW(PCWSTR::null(), PCWSTR(title.as_ptr())).ok()?;
+if hwnd.is_invalid() {
+None
+} else {
+Some(hwnd)
+}
+}
+/// Находит системный контейнер рабочего стола (WorkerW с SHELLDLL_DefView или Progman)
+unsafe fn find_desktop_owner_hwnd() -> Option<HWND> {
+let mut found_host = HWND::default();
+extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
+unsafe {
+let defview_cls = wide_literal("SHELLDLL_DefView");
+if let Ok(def_view) =
+FindWindowExW(hwnd, None, PCWSTR(defview_cls.as_ptr()), PCWSTR::null())
+{
+if !def_view.is_invalid() {
+*(lparam.0 as *mut HWND) = hwnd;
+return BOOL(0);
+}
+}
+BOOL(1)
+}
+}
+let _ = EnumWindows(Some(enum_proc), LPARAM(&mut found_host as *mut _ as isize));
+if !found_host.is_invalid() {
+return Some(found_host);
+}
+let progman_cls = wide_literal("Progman");
+FindWindowW(PCWSTR(progman_cls.as_ptr()), PCWSTR::null())
+.ok()
+.filter(|h| !h.is_invalid())
+}
+/// Назначает рабочий стол владельцем (Owner) окна Дока и опускает его на нижний слой Z-order
+fn attach_dock_to_desktop() -> bool {
+unsafe {
+let Some(dock_hwnd) = find_stack_dock_hwnd() else {
+return false;
+};
+let Some(desktop_hwnd) = find_desktop_owner_hwnd() else {
+return false;
+};
+let mut cls_buf = [0u16; 64];
+let _ = GetClassNameW(desktop_hwnd, &mut cls_buf);
+SetWindowLongPtrW(dock_hwnd, GWLP_HWNDPARENT, desktop_hwnd.0 as isize);
+let _ = SetWindowPos(
+dock_hwnd,
+HWND_BOTTOM,
+0,
+0,
+0,
+0,
+SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+);
+true
+}
+}
+/// Удерживает Док строго на уровне рабочего стола (под окнами программ, но поверх обоев)
+fn keep_dock_on_desktop_layer() {
+unsafe {
+if let Some(dock_hwnd) = find_stack_dock_hwnd() {
+let _ = SetWindowPos(
+dock_hwnd,
+HWND_BOTTOM,
+0,
+0,
+0,
+0,
+SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+);
+}
+}
 }

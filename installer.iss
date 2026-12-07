@@ -1,8 +1,8 @@
 ; Скрипт установщика для Stack Icons (64-bit)
 
 #define MyAppName "Stack Icons"
-#define MyAppVersion "1.0.2"
-#define MyAppPublisher "Антон Астафуров & AI Assistant"
+#define MyAppVersion "1.0.3"
+#define MyAppPublisher "Антон Астафуров & AI Assistant Google"
 #define MyAppExeName "stack_icons.exe"
 
 [Setup]

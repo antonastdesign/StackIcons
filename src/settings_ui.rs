@@ -1,3 +1,11 @@
+use windows::core::PCWSTR;
+use windows::Win32::Foundation::{LPARAM, WPARAM};
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateIconFromResourceEx, FindWindowW, LookupIconIdFromDirectoryEx, SendMessageW, ICON_BIG,
+    ICON_SMALL, LR_DEFAULTCOLOR, WM_SETICON,
+};
+
+
 use crate::autostart::{ensure_user_icons_dir, is_dock_autostart_enabled, set_dock_autostart};
 use crate::config::{AppConfig, DisplayMode, DockPosition, StackProfile, ThemeSetting};
 use crate::desktop_icons::{move_stacks_to_dock, restore_stacks_to_desktop};
@@ -18,6 +26,7 @@ pub struct SettingsApp {
     last_dark_state: Option<bool>,
     dock_autostart: bool,
     show_about: bool,
+    taskbar_icon_applied: bool,
 }
 
 impl SettingsApp {
@@ -36,6 +45,7 @@ impl SettingsApp {
             last_dark_state: None,
             dock_autostart: is_dock_autostart_enabled(),
             show_about: false,
+            taskbar_icon_applied: false,
         }
     }
 
@@ -70,6 +80,16 @@ impl SettingsApp {
 
 impl eframe::App for SettingsApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if ctx.input(|i| i.viewport().close_requested()) {
+            std::process::exit(0);
+        }
+
+        if !self.taskbar_icon_applied {
+            if apply_exe_icon_to_taskbar() {
+                self.taskbar_icon_applied = true;
+            }
+        }
+
         let is_dark = ctx.style().visuals.dark_mode;
         if self.last_dark_state != Some(is_dark) {
             self.last_dark_state = Some(is_dark);
@@ -78,6 +98,7 @@ impl eframe::App for SettingsApp {
                 set_window_dark_titlebar(hwnd, is_dark);
             }
         }
+
 
         let palette = WinUiPalette::from_dark_mode(is_dark);
         let exe_path = std::env::current_exe().unwrap_or_default();
@@ -831,4 +852,82 @@ None
 Some(hwnd.0 as isize)
 }
 }
+}
+/// Принудительно устанавливает иконку из вшитого app.ico для панели задач Windows (ICON_BIG и ICON_SMALL)
+fn apply_exe_icon_to_taskbar() -> bool {
+    let ico_bytes = include_bytes!("../assets/app.ico");
+
+    unsafe {
+        let title: Vec<u16> = "Stack Icons — Менеджер стеков"
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
+
+        let Ok(hwnd) = FindWindowW(PCWSTR::null(), PCWSTR(title.as_ptr())) else {
+            return false;
+        };
+        if hwnd.is_invalid() {
+            return false;
+        }
+
+        // 1. Большая иконка (48x48) — именно её использует панель задач Windows 10/11 и Alt+Tab
+        let offset_big = LookupIconIdFromDirectoryEx(
+            ico_bytes.as_ptr(),
+            true,
+            48,
+            48,
+            LR_DEFAULTCOLOR,
+        );
+        if offset_big > 0 && (offset_big as usize) < ico_bytes.len() {
+            let slice = &ico_bytes[offset_big as usize..];
+            if let Ok(hicon_big) = CreateIconFromResourceEx(
+                slice,
+                true,
+                0x00030000,
+                48,
+                48,
+                LR_DEFAULTCOLOR,
+            ) {
+                if !hicon_big.is_invalid() {
+                    SendMessageW(
+                        hwnd,
+                        WM_SETICON,
+                        WPARAM(ICON_BIG as usize),
+                        LPARAM(hicon_big.0 as isize),
+                    );
+                }
+            }
+        }
+
+        // 2. Маленькая иконка (16x16) — для заголовка окна
+        let offset_small = LookupIconIdFromDirectoryEx(
+            ico_bytes.as_ptr(),
+            true,
+            16,
+            16,
+            LR_DEFAULTCOLOR,
+        );
+        if offset_small > 0 && (offset_small as usize) < ico_bytes.len() {
+            let slice = &ico_bytes[offset_small as usize..];
+            if let Ok(hicon_small) = CreateIconFromResourceEx(
+                slice,
+                true,
+                0x00030000,
+                16,
+                16,
+                LR_DEFAULTCOLOR,
+            ) {
+                if !hicon_small.is_invalid() {
+                    SendMessageW(
+                        hwnd,
+                        WM_SETICON,
+                        WPARAM(ICON_SMALL as usize),
+                        LPARAM(hicon_small.0 as isize),
+                    );
+                }
+            }
+        }
+
+        true
+    }
 }

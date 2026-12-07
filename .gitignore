@@ -1,0 +1,13 @@
+# Сборочный кэш и скомпилированные бинарники Rust (очень тяжёлые)
+/target/
+
+# Выходная папка Inno Setup
+/installer_output/
+
+# Папка TEST
+/TEST/
+
+# Локальные временные файлы и конфиги
+stacks.json
+/dock_storage/
+*.pdb

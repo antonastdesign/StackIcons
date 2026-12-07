@@ -1,15 +1,17 @@
 ; Скрипт установщика для Stack Icons (64-bit)
 
 #define MyAppName "Stack Icons"
-#define MyAppVersion "1.0.3"
-#define MyAppPublisher "Антон Астафуров & AI Assistant Google"
 #define MyAppExeName "stack_icons.exe"
+#define MyAppPublisher "Антон Астафуров & AI Assistant Google"
+#define MyAppVersion GetStringFileInfo("target\release\" + MyAppExeName, "ProductVersion")
+
 
 [Setup]
 ; Уникальный идентификатор приложения (не меняй в будущих версиях для корректного обновления поверх)
 AppId={{8F4B2C1A-9E3D-4A7B-B6C5-1D2E3F4A5B6C}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
+VersionInfoVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}

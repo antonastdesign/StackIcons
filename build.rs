@@ -10,11 +10,18 @@ fn main() {
         generate_default_winui_ico(ico_path);
     }
 
+    let pkg_ver = env!("CARGO_PKG_VERSION");
+    let full_ver = format!("{}.0", pkg_ver);
+
     let mut res = winres::WindowsResource::new();
     res.set_icon("assets/app.ico");
     res.set("ProductName", "Stack Icons");
-    res.set("FileDescription", "Stack Icons — Менеджер иконок рабочего стола для Windows");
-    let _ = res.compile();
+    res.set("FileDescription", "Stack Icons — Менеджер иконок программ для рабочего стола");
+    res.set("FileVersion", &full_ver);
+    res.set("ProductVersion", &full_ver);
+    res.set("LegalCopyright", "Copyright © 2026 Антон Астафуров & AI Assistant Google");
+    res.compile()
+        .expect("Не удалось скомпилировать ресурсы Windows");
 }
 
 fn generate_default_winui_ico(path: &Path) {

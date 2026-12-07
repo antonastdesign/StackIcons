@@ -181,6 +181,20 @@ impl eframe::App for SettingsApp {
                             self.save_quietly();
                         }
 
+                                                ui.add_space(10.0);
+                        ui.label(RichText::new("Отступ:").color(palette.text_secondary));
+                        if ui
+                            .add(
+                                egui::DragValue::new(&mut self.config.dock_margin)
+                                    .range(6.0..=200.0)
+                                    .suffix(" px"),
+                            )
+                            .changed()
+                        {
+                            self.save_quietly();
+                        }
+
+
                         ui.add_space(10.0);
                         if ui
                             .checkbox(&mut self.dock_autostart, "Автозапуск Дока")

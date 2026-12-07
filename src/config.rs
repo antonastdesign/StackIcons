@@ -92,10 +92,16 @@ pub struct AppConfig {
     pub dock_mode: bool,
     #[serde(default)]
     pub dock_position: DockPosition,
+    #[serde(default = "default_dock_margin")]
+    pub dock_margin: f32,
     #[serde(default)]
     pub stacks: Vec<StackProfile>,
     #[serde(default)]
     pub desktop_positions: HashMap<String, (i32, i32)>,
+}
+
+fn default_dock_margin() -> f32 {
+    58.0
 }
 
 impl Default for AppConfig {
@@ -106,6 +112,7 @@ impl Default for AppConfig {
             dock_position: DockPosition::Bottom,
             stacks: Vec::new(),
             desktop_positions: HashMap::new(),
+            dock_margin: 58.0,
         }
     }
 }

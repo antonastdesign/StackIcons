@@ -59,8 +59,10 @@ impl eframe::App for DockApp {
         }
         let need_reposition = !self.positioned
             || fresh.stacks.len() != self.config.stacks.len()
-            || fresh.dock_position != self.config.dock_position;
+            || fresh.dock_position != self.config.dock_position
+            || (fresh.dock_margin - self.config.dock_margin).abs() > 0.5;
         self.config = fresh;
+
 
         let is_horizontal = matches!(
             self.config.dock_position,
@@ -88,7 +90,8 @@ impl eframe::App for DockApp {
         if need_reposition {
             let ppp = ctx.pixels_per_point();
             let (_, work) = get_cursor_and_work_area(ppp);
-            let margin = 10.0;
+            let margin = self.config.dock_margin.clamp(6.0, 250.0);
+
 
             let pos = match self.config.dock_position {
                 DockPosition::Bottom => Pos2::new(

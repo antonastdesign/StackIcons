@@ -4,17 +4,20 @@
   <p><strong>Чистота и порядок на рабочем столе.</strong></p>
   <p>Бесплатный и лёгкий 64-битный менеджер стеков и док-панель для Windows 10/11 на Rust в стиле WinUI 3.</p>
 
-  <p>
-    <a href="https://github.com/antonastdesign/StackIcons/releases">
-      <img src="https://shields.io" alt="Скачать последний релиз" />
+   <p>
+    <a href="https://github.com">
+      <img src="assets/badges/download.svg" alt="Download v1.0.3" />
     </a>
-    <img src="img.shields.io/badge/Platform-Windows%2010%2F11%20(64--bit)-0078D4?style=flat-square" alt="Платформа" />
-    <img src="https://shields.io" alt="Написано на Rust" />
+    <img src="assets/badges/platform.svg" alt="Platform Win 10/11 (x64)" />
+    <img src="assets/badges/rust.svg" alt="Built with Rust" />
   </p>
+
 
   <p>
     <a href="README.md">English</a> • <a href="README.ru.md">Русский</a>
   </p>
+</div>
+
 </div>
 
 ---

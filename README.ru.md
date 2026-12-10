@@ -8,7 +8,7 @@
     <a href="https://github.com/antonastdesign/StackIcons/releases">
       <img src="https://shields.io" alt="Скачать последний релиз" />
     </a>
-    <img src="https://shields.io" alt="Платформа" />
+    <img src="img.shields.io/badge/Platform-Windows%2010%2F11%20(64--bit)-0078D4?style=flat-square" alt="Платформа" />
     <img src="https://shields.io" alt="Написано на Rust" />
   </p>
 

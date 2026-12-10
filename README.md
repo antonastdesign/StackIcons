@@ -5,14 +5,12 @@
   <p>A free, lightweight 64-bit stack and dock manager for Windows 10/11 built with Rust and styled in WinUI 3.</p>
 
   <p>
-    <a href="https://github.com">
+    <a href="https://github.com/antonastdesign/StackIcons/releases">
       <img src="assets/badges/download.svg" alt="Download v1.0.3" />
     </a>
     <img src="assets/badges/platform.svg" alt="Platform Win 10/11 (x64)" />
     <img src="assets/badges/rust.svg" alt="Built with Rust" />
   </p>
-
-
   <p>
     <a href="README.md">English</a> • <a href="README.ru.md">Русский</a>
   </p>

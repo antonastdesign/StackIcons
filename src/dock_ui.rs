@@ -2,7 +2,9 @@ use crate::config::{AppConfig, DockPosition};
 use crate::desktop_icons::restore_stacks_to_desktop;
 use crate::icons::IconCache;
 use crate::layout::get_cursor_and_work_area;
-use crate::theme_winui::{apply_theme_preference, WinUiPalette};
+use crate::theme_winui::{
+    apply_theme_preference, apply_winui_backdrop, BackdropMaterial, WinUiPalette,
+};
 use egui::{Color32, CornerRadius, Pos2, Rect, Sense, Stroke, Vec2};
 use std::process::Command;
 use windows::core::PCWSTR;
@@ -13,12 +15,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_RESTORE,
 };
 
-
 pub struct DockApp {
     config: AppConfig,
     icon_cache: IconCache,
     positioned: bool,
     desktop_attached: bool,
+    last_dark_state: Option<bool>,
 }
 
 impl DockApp {
@@ -29,6 +31,7 @@ impl DockApp {
             icon_cache: IconCache::default(),
             positioned: false,
             desktop_attached: false,
+            last_dark_state: None,
         }
     }
 
@@ -38,9 +41,9 @@ impl DockApp {
         }
     }
 
-        fn open_settings(&self) {
+    fn open_settings(&self) {
         unsafe {
-            let title = wide_literal("Stack Icons — Менеджер иконок программ для рабочего стола");
+            let title = wide_literal("Stack Icons — Менеджер стеков");
             if let Ok(hwnd) = FindWindowW(PCWSTR::null(), PCWSTR(title.as_ptr())) {
                 if !hwnd.is_invalid() {
                     let _ = ShowWindow(hwnd, SW_RESTORE);
@@ -54,7 +57,6 @@ impl DockApp {
             let _ = Command::new(exe).spawn();
         }
     }
-
 }
 
 impl eframe::App for DockApp {
@@ -76,7 +78,6 @@ impl eframe::App for DockApp {
             || fresh.dock_position != self.config.dock_position
             || (fresh.dock_margin - self.config.dock_margin).abs() > 0.5;
         self.config = fresh;
-
 
         let is_horizontal = matches!(
             self.config.dock_position,
@@ -105,7 +106,6 @@ impl eframe::App for DockApp {
             let ppp = ctx.pixels_per_point();
             let (_, work) = get_cursor_and_work_area(ppp);
             let margin = self.config.dock_margin.clamp(6.0, 250.0);
-
 
             let pos = match self.config.dock_position {
                 DockPosition::Bottom => Pos2::new(
@@ -140,7 +140,15 @@ impl eframe::App for DockApp {
             keep_dock_on_desktop_layer();
         }
 
+        // Применяем нативный эффект размытия Acrylic при старте или смене темы
         let is_dark = ctx.style().visuals.dark_mode;
+        if self.last_dark_state != Some(is_dark) {
+            if let Some(dock_hwnd) = unsafe { find_stack_dock_hwnd() } {
+                apply_winui_backdrop(dock_hwnd.0 as isize, is_dark, BackdropMaterial::Acrylic);
+                self.last_dark_state = Some(is_dark);
+            }
+        }
+
         let palette = WinUiPalette::from_dark_mode(is_dark);
         let exe_path = std::env::current_exe().unwrap_or_default();
 
@@ -240,37 +248,35 @@ impl eframe::App for DockApp {
                     }
 
                     let (gear_rect, gear_resp) =
-                        ui.allocate_exact_size(Vec2::splat(34.0), Sense::click());
+                        ui.allocate_exact_size(Vec2::splat(btn_size), Sense::click());
                     if gear_resp.hovered() {
                         ui.painter().rect(
                             gear_rect,
                             CornerRadius::same(6),
                             palette.item_hover,
-                            Stroke::new(1.0, palette.card_border),
-                            egui::StrokeKind::Inside,
-                        );
-                    }
-                                       let gear_color = if gear_resp.hovered() {
-                        palette.text_primary
-                    } else {
-                        palette.text_secondary
-                    };
-                    paint_winui_gear(ui.painter(), gear_rect.center(), 8.5, gear_color);
-
-                    if gear_resp.clicked() {
-                        open_settings_clicked = true;
-                    }
-                    gear_resp.on_hover_text("Настроить стеки");
-                };
-
-                if is_horizontal {
-                    child.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing = Vec2::splat(gap);
-                        render_items(ui, &mut self.icon_cache);
-                    });
-                } else {
-                    child.vertical(|ui| {
-                        ui.spacing_mut().item_spacing = Vec2::splat(gap);
+Stroke::new(1.0, palette.card_border),
+egui::StrokeKind::Inside,
+);
+}
+let gear_color = if gear_resp.hovered() {
+palette.text_primary
+} else {
+palette.text_secondary
+};
+paint_winui_gear(ui.painter(), gear_rect.center(), 8.5, gear_color);
+if gear_resp.clicked() {
+open_settings_clicked = true;
+}
+gear_resp.on_hover_text("Настроить стеки");
+};
+if is_horizontal {
+child.horizontal(|ui| {
+ui.spacing_mut().item_spacing = Vec2::splat(gap);
+render_items(ui, &mut self.icon_cache);
+});
+} else {
+child.vertical(|ui| {
+ui.spacing_mut().item_spacing = Vec2::splat(gap);
 render_items(ui, &mut self.icon_cache);
 });
 }
@@ -364,27 +370,25 @@ SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
 }
 /// Отрисовывает векторную контурную шестерёнку в стиле Fluent / WinUI 3
 fn paint_winui_gear(painter: &egui::Painter, center: Pos2, radius: f32, color: Color32) {
-    let teeth = 8;
-    let steps = teeth * 4;
-    let r_outer = radius;
-    let r_inner = radius * 0.76;
-    let mut pts = Vec::with_capacity(steps);
-
-    for i in 0..steps {
-        let angle = (i as f32 / steps as f32) * std::f32::consts::TAU;
-        let phase = i % 4;
-        let r = if phase == 0 || phase == 1 {
-            r_outer
-        } else {
-            r_inner
-        };
-        pts.push(Pos2::new(
-            center.x + r * angle.cos(),
-            center.y + r * angle.sin(),
-        ));
-    }
-
-    let stroke = Stroke::new(1.35, color);
-    painter.add(egui::epaint::PathShape::closed_line(pts, stroke));
-    painter.circle_stroke(center, radius * 0.34, stroke);
+let teeth = 8;
+let steps = teeth * 4;
+let r_outer = radius;
+let r_inner = radius * 0.76;
+let mut pts = Vec::with_capacity(steps);
+for i in 0..steps {
+let angle = (i as f32 / steps as f32) * std::f32::consts::TAU;
+let phase = i % 4;
+let r = if phase == 0 || phase == 1 {
+r_outer
+} else {
+r_inner
+};
+pts.push(Pos2::new(
+center.x + r * angle.cos(),
+center.y + r * angle.sin(),
+));
+}
+let stroke = Stroke::new(1.35, color);
+painter.add(egui::epaint::PathShape::closed_line(pts, stroke));
+painter.circle_stroke(center, radius * 0.34, stroke);
 }

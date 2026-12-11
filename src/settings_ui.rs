@@ -1,11 +1,3 @@
-use windows::core::PCWSTR;
-use windows::Win32::Foundation::{LPARAM, WPARAM};
-use windows::Win32::UI::WindowsAndMessaging::{
-    CreateIconFromResourceEx, FindWindowW, LookupIconIdFromDirectoryEx, SendMessageW, ICON_BIG,
-    ICON_SMALL, LR_DEFAULTCOLOR, WM_SETICON,
-};
-
-
 use crate::autostart::{ensure_user_icons_dir, is_dock_autostart_enabled, set_dock_autostart};
 use crate::config::{AppConfig, DisplayMode, DockPosition, StackProfile, ThemeSetting};
 use crate::desktop_icons::{move_stacks_to_dock, restore_stacks_to_desktop};
@@ -13,10 +5,18 @@ use crate::icons::IconCache;
 use crate::shortcut::{
     create_or_update_shortcut, shortcut_path_in_dock_storage, shortcut_path_on_desktop,
 };
-use crate::theme_winui::{apply_theme_preference, set_window_dark_titlebar, WinUiPalette};
+use crate::theme_winui::{
+    apply_theme_preference, apply_winui_backdrop, BackdropMaterial, WinUiPalette,
+};
 use egui::{Color32, CornerRadius, Frame, Margin, RichText, Stroke, Vec2};
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
+use windows::core::PCWSTR;
+use windows::Win32::Foundation::{LPARAM, WPARAM};
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateIconFromResourceEx, FindWindowW, LookupIconIdFromDirectoryEx, SendMessageW, ICON_BIG,
+    ICON_SMALL, LR_DEFAULTCOLOR, WM_SETICON,
+};
 
 pub struct SettingsApp {
     config: AppConfig,
@@ -79,6 +79,10 @@ impl SettingsApp {
 }
 
 impl eframe::App for SettingsApp {
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        [0.0_f32; 4]
+    }
+
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         if ctx.input(|i| i.viewport().close_requested()) {
             std::process::exit(0);
@@ -94,16 +98,15 @@ impl eframe::App for SettingsApp {
         if self.last_dark_state != Some(is_dark) {
             self.last_dark_state = Some(is_dark);
             crate::theme_winui::apply_winui_visuals(ctx);
-            if let Some(hwnd) = get_active_hwnd() {
-                set_window_dark_titlebar(hwnd, is_dark);
+            if let Some(hwnd) = get_settings_hwnd() {
+                apply_winui_backdrop(hwnd, is_dark, BackdropMaterial::Mica);
             }
         }
-
 
         let palette = WinUiPalette::from_dark_mode(is_dark);
         let exe_path = std::env::current_exe().unwrap_or_default();
 
-        // Нижняя панель управления: Док, Автозапуск и Тема
+        // Нижняя панель управления: Док, Отступ, Автозапуск и Тема
         egui::TopBottomPanel::bottom("winui_bottom_bar")
             .frame(
                 Frame::new()
@@ -130,7 +133,6 @@ impl eframe::App for SettingsApp {
                                 }
                             }
                         } else {
-                            // При выключении Дока снимаем автозапуск, если он стоял
                             if self.dock_autostart {
                                 let _ = set_dock_autostart(false);
                                 self.dock_autostart = false;
@@ -143,8 +145,10 @@ impl eframe::App for SettingsApp {
                                     ));
                                 }
                                 Err(e) => {
-                                    self.status_message =
-                                        Some((format!("Ошибка возврата на стол: {}", e), true));
+                                    self.status_message = Some((
+                                        format!("Ошибка возврата на рабочий стол: {}", e),
+                                        true,
+                                    ));
                                 }
                             }
                         }
@@ -157,7 +161,7 @@ impl eframe::App for SettingsApp {
                     );
 
                     if self.config.dock_mode {
-                        ui.add_space(10.0);
+                        ui.add_space(8.0);
                         let pos_label = match self.config.dock_position {
                             DockPosition::Bottom => "Снизу",
                             DockPosition::Top => "Сверху",
@@ -167,7 +171,7 @@ impl eframe::App for SettingsApp {
                         let mut pos_changed = false;
                         egui::ComboBox::from_id_salt("dock_pos_combo")
                             .selected_text(pos_label)
-                            .width(88.0)
+                            .width(82.0)
                             .show_ui(ui, |ui| {
                                 pos_changed |= ui
                                     .selectable_value(
@@ -202,7 +206,7 @@ impl eframe::App for SettingsApp {
                             self.save_quietly();
                         }
 
-                                                ui.add_space(10.0);
+                        ui.add_space(8.0);
                         ui.label(RichText::new("Отступ:").color(palette.text_secondary));
                         if ui
                             .add(
@@ -215,8 +219,7 @@ impl eframe::App for SettingsApp {
                             self.save_quietly();
                         }
 
-
-                        ui.add_space(10.0);
+                        ui.add_space(8.0);
                         if ui
                             .checkbox(&mut self.dock_autostart, "Автозапуск Дока")
                             .changed()
@@ -232,30 +235,30 @@ impl eframe::App for SettingsApp {
                     // Справа: выбор темы
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let theme_label = match self.config.theme {
-                            ThemeSetting::System => "Как в системе",
-                            ThemeSetting::Light => "Светлая",
-                            ThemeSetting::Dark => "Тёмная",
-                        };
-                        let mut theme_changed = false;
-                        egui::ComboBox::from_id_salt("theme_combo")
-                            .selected_text(theme_label)
-                            .width(125.0)
-                            .show_ui(ui, |ui| {
-                                theme_changed |= ui
-                                    .selectable_value(
-                                        &mut self.config.theme,
-                                        ThemeSetting::System,
-                                        "Как в системе",
-                                    )
-                                    .changed();
-                                theme_changed |= ui
-                                    .selectable_value(
-                                        &mut self.config.theme,
-                                        ThemeSetting::Light,
-                                        "Светлая",
-                                    )
-                                    .changed();
-                                theme_changed |= ui
+ThemeSetting::System => "Как в системе",
+ThemeSetting::Light => "Светлая",
+ThemeSetting::Dark => "Тёмная",
+};
+let mut theme_changed = false;
+egui::ComboBox::from_id_salt("theme_combo")
+.selected_text(theme_label)
+.width(120.0)
+.show_ui(ui, |ui| {
+theme_changed |= ui
+.selectable_value(
+&mut self.config.theme,
+ThemeSetting::System,
+"Как в системе",
+)
+.changed();
+theme_changed |= ui
+.selectable_value(
+&mut self.config.theme,
+ThemeSetting::Light,
+"Светлая",
+)
+.changed();
+theme_changed |= ui
 .selectable_value(
 &mut self.config.theme,
 ThemeSetting::Dark,
@@ -317,7 +320,10 @@ let profile = StackProfile::new(id, name, folder);
 self.config.stacks.push(profile);
 self.selected_idx = Some(self.config.stacks.len() - 1);
 self.save_quietly();
-self.status_message = Some(("Новый стек создан. Нажмите «Создать/обновить ярлык на рабочем столе»".into(), false));
+self.status_message = Some((
+"Новый стек создан. Нажмите «Создать / обновить ярлык на рабочем столе»".into(),
+false,
+));
 }
 }
 ui.add_space(10.0);
@@ -428,7 +434,7 @@ Some(idx.min(self.config.stacks.len() - 1))
 };
 self.save_quietly();
 }
-// Кнопка «О программе» внизу боковой панели навигации (стандарт WinUI 3 NavigationViewFooter)
+// Кнопка «О программе» внизу боковой панели навигации
 ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
 let about_btn = egui::Button::new(
 RichText::new("ℹ  О программе").color(palette.text_primary),
@@ -441,179 +447,180 @@ self.show_about = true;
 }
 });
 });
-        // Модальное окно «О программе» в стиле WinUI 3 ContentDialog
-        if self.show_about {
-            egui::Window::new("О программе")
-                .title_bar(false)
-                .collapsible(false)
-                .resizable(false)
-                .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-                .fixed_size(Vec2::new(430.0, 385.0))
-                .frame(
-                    Frame::new()
-                        .fill(palette.card_bg)
-                        .stroke(Stroke::new(1.0, palette.flyout_border))
-                        .corner_radius(CornerRadius::same(12))
-                        .inner_margin(Margin::same(22)),
-                )
-                .show(ctx, |ui| {
-                    // Заголовок диалога строго по левому краю (WinUI 3 ContentDialog Title)
-                    ui.label(
-                        RichText::new("О программе")
-                            .size(15.0)
-                            .strong()
-                            .color(palette.text_secondary),
-                    );
-                    ui.add_space(12.0);
-
-                    // Иконка и название приложения
-                    ui.horizontal(|ui| {
-                        let (icon_box, _) =
-                            ui.allocate_exact_size(Vec2::splat(56.0), egui::Sense::hover());
-                        if let Some(tex) =
-                            self.icon_cache
-                                .get_or_load_custom_icon(ctx, None, 0, &exe_path)
-                        {
-                            ui.painter().image(
-                                tex.id(),
-                                icon_box,
-                                egui::Rect::from_min_max(
-                                    egui::pos2(0.0, 0.0),
-                                    egui::pos2(1.0, 1.0),
-                                ),
-                                Color32::WHITE,
-                            );
-                        }
-                        ui.add_space(10.0);
-                        ui.vertical(|ui| {
-                            ui.label(
-                                RichText::new("Stack Icons")
-                                    .size(20.0)
-                                    .strong()
-                                    .color(palette.text_primary),
-                            );
-                            ui.label(
-                                RichText::new(format!(
-                                    "Версия {} 64-bit 2026 г.",
-                                    env!("CARGO_PKG_VERSION")
-                                ))
-                                .size(12.5)
-                                .color(palette.accent),
-                            );
-                        });
-                    });
-
-                    ui.add_space(12.0);
-                    ui.separator();
-                    ui.add_space(8.0);
-
-                    ui.label(
-                        RichText::new("Современный менеджер иконок программ для рабочего стола и док панель на Windows.")
-                            .size(12.5)
-                            .color(palette.text_secondary),
-                    );
-                    ui.add_space(10.0);
-
-                    // Авторы проекта
-                    ui.label(
-                        RichText::new("Авторы проекта:")
-                            .size(12.5)
-                            .strong()
-                            .color(palette.text_primary),
-                    );
-                    ui.add_space(4.0);
-
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 4.0;
-                        ui.hyperlink_to(
-                            RichText::new("Антон Астафуров")
-                                .size(12.5)
-                                .color(palette.accent),
-                            "https://vk.ru/antonastdesign/",
-                        );
-                        ui.label(
-                            RichText::new("— доработка, дизайн и тестирование")
-                                .size(12.5)
-                                .color(palette.text_primary),
-                        );
-                    });
-
-                    ui.label(
-                        RichText::new("ИИ-ассистент Google — архитектура и разработка на Rust")
-                            .size(12.5)
-                            .color(palette.text_primary),
-                    );
-
-                    ui.add_space(6.0);
-                    ui.label(
-                        RichText::new("Вдохновлено оригинальной программой Standalone Stack 2")
-                            .size(11.5)
-                            .italics()
-                            .color(palette.text_secondary),
-                    );
-
-                    ui.add_space(8.0);
-
-                    // Лицензия и ссылка на GitHub
-                    ui.label(
-                        RichText::new("Лицензия: Freeware (бесплатно для личного использования).")
-                            .size(11.5)
-                            .color(palette.text_secondary),
-                    );
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 4.0;
-                        ui.label(
-                            RichText::new("Исходный код программы доступен на")
-                                .size(11.5)
-                                .color(palette.text_secondary),
-                        );
-                        ui.hyperlink_to(
-                            RichText::new("GitHub").size(11.5).color(palette.accent),
-                            "https://github.com/antonastdesign/StackIcons",
-                        );
-                    });
-
-                    ui.add_space(6.0);
-
-                    // Ссылки на сообщества ВКонтакте и Reddit
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 4.0;
-                        ui.label(
-                            RichText::new("Больше информации")
-                                .size(11.5)
-                                .color(palette.text_secondary),
-                        );
-                        ui.hyperlink_to(
-                            RichText::new("ВКонтакте").size(11.5).color(palette.accent),
-                            "https://vk.ru/stackicons/",
-                        );
-                        ui.label(RichText::new("и").size(11.5).color(palette.text_secondary));
-                        ui.hyperlink_to(
-                            RichText::new("Reddit").size(11.5).color(palette.accent),
-                            "https://www.reddit.com/r/stackicons/",
-                        );
-                    });
-
-                    ui.add_space(14.0);
-
-                    // Кнопка закрытия
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let close_btn = egui::Button::new(
-                            RichText::new("Закрыть")
-                                .color(palette.accent_text)
-                                .strong(),
-                        )
-                        .fill(palette.accent)
-                        .stroke(Stroke::NONE)
-                        .min_size(Vec2::new(100.0, 30.0));
-
-                        if ui.add(close_btn).clicked() {
-                            self.show_about = false;
-                        }
-                    });
-                });
-        }
-
+// Модальное окно «О программе» в стиле WinUI 3 ContentDialog
+if self.show_about {
+let screen_rect = ctx.screen_rect();
+egui::Area::new(egui::Id::new("about_smoke_bg"))
+.order(egui::Order::Middle)
+.fixed_pos(screen_rect.min)
+.show(ctx, |ui| {
+let (_, resp) =
+ui.allocate_exact_size(screen_rect.size(), egui::Sense::click());
+ui.painter().rect_filled(
+screen_rect,
+CornerRadius::ZERO,
+Color32::from_rgba_unmultiplied(0, 0, 0, 110),
+);
+if resp.clicked() {
+self.show_about = false;
+}
+});
+let about_bg = if is_dark {
+Color32::from_rgb(44, 44, 44)
+} else {
+Color32::from_rgb(252, 252, 252)
+};
+egui::Window::new("О программе")
+.order(egui::Order::Foreground)
+.title_bar(false)
+.collapsible(false)
+.resizable(false)
+.anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+.fixed_size(Vec2::new(430.0, 385.0))
+.frame(
+Frame::new()
+.fill(about_bg)
+.stroke(Stroke::new(1.0, palette.flyout_border))
+.corner_radius(CornerRadius::same(12))
+.inner_margin(Margin::same(22)),
+)
+.show(ctx, |ui| {
+ui.label(
+RichText::new("О программе")
+.size(15.0)
+.strong()
+.color(palette.text_secondary),
+);
+ui.add_space(12.0);
+ui.horizontal(|ui| {
+let (icon_box, _) =
+ui.allocate_exact_size(Vec2::splat(56.0), egui::Sense::hover());
+if let Some(tex) =
+self.icon_cache
+.get_or_load_custom_icon(ctx, None, 0, &exe_path)
+{
+ui.painter().image(
+tex.id(),
+icon_box,
+egui::Rect::from_min_max(
+egui::pos2(0.0, 0.0),
+egui::pos2(1.0, 1.0),
+),
+Color32::WHITE,
+);
+}
+ui.add_space(10.0);
+ui.vertical(|ui| {
+ui.label(
+RichText::new("Stack Icons")
+.size(20.0)
+.strong()
+.color(palette.text_primary),
+);
+ui.label(
+RichText::new(format!(
+"Версия {} 64-bit 2026 г.",
+env!("CARGO_PKG_VERSION")
+))
+.size(12.5)
+.color(palette.accent),
+);
+});
+});
+ui.add_space(12.0);
+ui.separator();
+ui.add_space(8.0);
+ui.label(
+RichText::new("Современный менеджер иконок рабочего стола и док-панель на Windows.")
+.size(12.5)
+.color(palette.text_secondary),
+);
+ui.add_space(10.0);
+ui.label(
+RichText::new("Авторы проекта:")
+.size(12.5)
+.strong()
+.color(palette.text_primary),
+);
+ui.add_space(4.0);
+ui.horizontal(|ui| {
+ui.spacing_mut().item_spacing.x = 4.0;
+ui.hyperlink_to(
+RichText::new("Антон Астафуров")
+.size(12.5)
+.color(palette.accent),
+"vk.ru",
+);
+ui.label(
+RichText::new("— доработка, дизайн и тестирование")
+.size(12.5)
+.color(palette.text_primary),
+);
+});
+ui.label(
+RichText::new("ИИ-ассистент Google — архитектура и разработка на Rust")
+.size(12.5)
+.color(palette.text_primary),
+);
+ui.add_space(6.0);
+ui.label(
+RichText::new("Вдохновлено оригинальной программой Standalone Stack 2")
+.size(11.5)
+.italics()
+.color(palette.text_secondary),
+);
+ui.add_space(8.0);
+ui.label(
+RichText::new("Лицензия: Freeware (бесплатно для личного использования).")
+.size(11.5)
+.color(palette.text_secondary),
+);
+ui.horizontal(|ui| {
+ui.spacing_mut().item_spacing.x = 4.0;
+ui.label(
+RichText::new("Исходный код программы доступен на")
+.size(11.5)
+.color(palette.text_secondary),
+);
+ui.hyperlink_to(
+RichText::new("GitHub").size(11.5).color(palette.accent),
+"github.com",
+);
+});
+ui.add_space(6.0);
+ui.horizontal(|ui| {
+ui.spacing_mut().item_spacing.x = 4.0;
+ui.label(
+RichText::new("Больше информации")
+.size(11.5)
+.color(palette.text_secondary),
+);
+ui.hyperlink_to(
+RichText::new("ВКонтакте").size(11.5).color(palette.accent),
+"vk.ru",
+);
+ui.label(RichText::new("и").size(11.5).color(palette.text_secondary));
+ui.hyperlink_to(
+RichText::new("Reddit").size(11.5).color(palette.accent),
+"reddit.com",
+);
+});
+ui.add_space(14.0);
+ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+let close_btn = egui::Button::new(
+RichText::new("Закрыть")
+.color(palette.accent_text)
+.strong(),
+)
+.fill(palette.accent)
+.stroke(Stroke::NONE)
+.min_size(Vec2::new(100.0, 30.0));
+if ui.add(close_btn).clicked() {
+self.show_about = false;
+}
+});
+});
+}
 // Правая рабочая область (Карточки настроек WinUI 3)
 egui::CentralPanel::default()
 .frame(
@@ -640,6 +647,11 @@ RichText::new(format!("Настройка стека: «{}»", stack_title))
 .strong()
 .color(palette.text_primary),
 );
+ui.label(
+RichText::new("Нативное 64-битное разрешение путей без ошибок Program Files (x86)")
+.size(12.5)
+.color(palette.text_secondary),
+);
 ui.add_space(14.0);
 egui::ScrollArea::vertical().show(ui, |ui| {
 winui_card(ui, &palette, |ui| {
@@ -660,7 +672,7 @@ changed = true;
 ui.add_space(10.0);
 winui_card(ui, &palette, |ui| {
 ui.label(
-RichText::new("Целевая папка с иконками программ")
+RichText::new("Целевая папка с программами или файлами")
 .strong()
 .color(palette.text_primary),
 );
@@ -795,10 +807,9 @@ RichText::new(icon_desc)
 );
 ui.add_space(6.0);
 ui.horizontal(|ui| {
-if ui.button("Выбрать иконку…").clicked() {
+if ui.button("Выбрать иконку...").clicked() {
 let mut dialog = rfd::FileDialog::new()
 .add_filter("Иконки и программы", &["ico", "exe", "dll"]);
-// Открываем сразу папку «Мои документы\Stack Icons\Icons»
 if let Some(icons_dir) = ensure_user_icons_dir() {
 dialog = dialog.set_directory(icons_dir);
 }
@@ -827,9 +838,9 @@ self.launch_test_stack(&stack_id);
 }
 ui.add_space(8.0);
 let shortcut_btn_label = if self.config.dock_mode {
-"Обновить стек в Доке"
+"🔄  Обновить стек в Доке"
 } else {
-"Создать / обновить ярлык на рабочем столе"
+"📌  Создать / обновить ярлык на столе"
 };
 if ui.button(shortcut_btn_label).clicked() {
 let profile = self.config.stacks[idx].clone();
@@ -907,9 +918,13 @@ ui.painter()
 .circle_filled(egui::pos2(circle_x, rect.center().y), 6.0, thumb_color);
 resp.changed()
 }
-fn get_active_hwnd() -> Option<isize> {
+fn get_settings_hwnd() -> Option<isize> {
 unsafe {
-let hwnd = windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow();
+let title: Vec<u16> = "Stack Icons — Менеджер стеков"
+.encode_utf16()
+.chain(std::iter::once(0))
+.collect();
+let hwnd = FindWindowW(PCWSTR::null(), PCWSTR(title.as_ptr())).ok()?;
 if hwnd.is_invalid() {
 None
 } else {
@@ -919,79 +934,72 @@ Some(hwnd.0 as isize)
 }
 /// Принудительно устанавливает иконку из вшитого app.ico для панели задач Windows (ICON_BIG и ICON_SMALL)
 fn apply_exe_icon_to_taskbar() -> bool {
-    let ico_bytes = include_bytes!("../assets/app.ico");
-
-    unsafe {
-        let title: Vec<u16> = "Stack Icons — Менеджер стеков"
-            .encode_utf16()
-            .chain(std::iter::once(0))
-            .collect();
-
-        let Ok(hwnd) = FindWindowW(PCWSTR::null(), PCWSTR(title.as_ptr())) else {
-            return false;
-        };
-        if hwnd.is_invalid() {
-            return false;
-        }
-
-        // 1. Большая иконка (48x48) — именно её использует панель задач Windows 10/11 и Alt+Tab
-        let offset_big = LookupIconIdFromDirectoryEx(
-            ico_bytes.as_ptr(),
-            true,
-            48,
-            48,
-            LR_DEFAULTCOLOR,
-        );
-        if offset_big > 0 && (offset_big as usize) < ico_bytes.len() {
-            let slice = &ico_bytes[offset_big as usize..];
-            if let Ok(hicon_big) = CreateIconFromResourceEx(
-                slice,
-                true,
-                0x00030000,
-                48,
-                48,
-                LR_DEFAULTCOLOR,
-            ) {
-                if !hicon_big.is_invalid() {
-                    SendMessageW(
-                        hwnd,
-                        WM_SETICON,
-                        WPARAM(ICON_BIG as usize),
-                        LPARAM(hicon_big.0 as isize),
-                    );
-                }
-            }
-        }
-
-        // 2. Маленькая иконка (16x16) — для заголовка окна
-        let offset_small = LookupIconIdFromDirectoryEx(
-            ico_bytes.as_ptr(),
-            true,
-            16,
-            16,
-            LR_DEFAULTCOLOR,
-        );
-        if offset_small > 0 && (offset_small as usize) < ico_bytes.len() {
-            let slice = &ico_bytes[offset_small as usize..];
-            if let Ok(hicon_small) = CreateIconFromResourceEx(
-                slice,
-                true,
-                0x00030000,
-                16,
-                16,
-                LR_DEFAULTCOLOR,
-            ) {
-                if !hicon_small.is_invalid() {
-                    SendMessageW(
-                        hwnd,
-                        WM_SETICON,
-                        WPARAM(ICON_SMALL as usize),
-                        LPARAM(hicon_small.0 as isize),
-                    );
-                }
-            }
-        }
-
-        true
-    }
+let ico_bytes = include_bytes!("../assets/app.ico");
+unsafe {
+let title: Vec<u16> = "Stack Icons — Менеджер стеков"
+.encode_utf16()
+.chain(std::iter::once(0))
+.collect();
+let Ok(hwnd) = FindWindowW(PCWSTR::null(), PCWSTR(title.as_ptr())) else {
+return false;
+};
+if hwnd.is_invalid() {
+return false;
+}
+let offset_big = LookupIconIdFromDirectoryEx(
+ico_bytes.as_ptr(),
+true,
+48,
+48,
+LR_DEFAULTCOLOR,
+);
+if offset_big > 0 && (offset_big as usize) < ico_bytes.len() {
+let slice = &ico_bytes[offset_big as usize..];
+if let Ok(hicon_big) = CreateIconFromResourceEx(
+slice,
+true,
+0x00030000,
+48,
+48,
+LR_DEFAULTCOLOR,
+) {
+if !hicon_big.is_invalid() {
+SendMessageW(
+hwnd,
+WM_SETICON,
+WPARAM(ICON_BIG as usize),
+LPARAM(hicon_big.0 as isize),
+);
+}
+}
+}
+let offset_small = LookupIconIdFromDirectoryEx(
+ico_bytes.as_ptr(),
+true,
+16,
+16,
+LR_DEFAULTCOLOR,
+);
+if offset_small > 0 && (offset_small as usize) < ico_bytes.len() {
+let slice = &ico_bytes[offset_small as usize..];
+if let Ok(hicon_small) = CreateIconFromResourceEx(
+slice,
+true,
+0x00030000,
+16,
+16,
+LR_DEFAULTCOLOR,
+) {
+if !hicon_small.is_invalid() {
+SendMessageW(
+hwnd,
+WM_SETICON,
+WPARAM(ICON_SMALL as usize),
+LPARAM(hicon_small.0 as isize),
+);
+}
+}
+}
+true
+}
 }

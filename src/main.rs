@@ -45,7 +45,6 @@ fn parse_launch_mode() -> LaunchMode {
     LaunchMode::Settings
 }
 
-/// Декодирует вшитый внутрь .exe файл assets/app.ico для заголовка окна и панели задач
 fn load_embedded_icon() -> Option<Arc<egui::IconData>> {
     let ico_bytes = include_bytes!("../assets/app.ico");
     let img = image::load_from_memory(ico_bytes).ok()?.into_rgba8();
@@ -58,7 +57,6 @@ fn load_embedded_icon() -> Option<Arc<egui::IconData>> {
 }
 
 fn main() -> eframe::Result<()> {
-    // Создаём папку «Мои документы\Stack Icons\Icons» по актуальному системному пути
     let _ = autostart::ensure_user_icons_dir();
 
     let mode = parse_launch_mode();
@@ -74,6 +72,7 @@ fn main() -> eframe::Result<()> {
                 viewport: egui::ViewportBuilder::default()
                     .with_decorations(false)
                     .with_transparent(true)
+                    .with_always_on_top()
                     .with_taskbar(false)
                     .with_inner_size(egui::vec2(200.0, 200.0)),
                 ..Default::default()
@@ -95,7 +94,6 @@ fn main() -> eframe::Result<()> {
                 viewport: egui::ViewportBuilder::default()
                     .with_decorations(false)
                     .with_transparent(true)
-                    .with_always_on_top()
                     .with_taskbar(false)
                     .with_inner_size(egui::vec2(300.0, 60.0)),
                 ..Default::default()
@@ -111,7 +109,8 @@ fn main() -> eframe::Result<()> {
         LaunchMode::Settings => {
             let mut viewport = egui::ViewportBuilder::default()
                 .with_inner_size(egui::vec2(880.0, 650.0))
-                .with_min_inner_size(egui::vec2(780.0, 560.0));
+                .with_min_inner_size(egui::vec2(780.0, 560.0))
+                .with_transparent(true);
 
             if let Some(icon) = load_embedded_icon() {
                 viewport = viewport.with_icon(icon);
@@ -123,7 +122,7 @@ fn main() -> eframe::Result<()> {
             };
 
             eframe::run_native(
-                "Stack Icons — Менеджер иконок программ для рабочего стола",
+                "Stack Icons — Менеджер стеков",
                 options,
                 Box::new(move |cc| Ok(Box::new(SettingsApp::new(cc, config)))),
             )

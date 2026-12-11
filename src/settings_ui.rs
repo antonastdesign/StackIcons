@@ -441,62 +441,80 @@ self.show_about = true;
 }
 });
 });
-// Модальное окно «О программе» в стиле WinUI 3 ContentDialog
-if self.show_about {
-egui::Window::new("О программе")
-.collapsible(false)
-.resizable(false)
-.anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-.fixed_size(Vec2::new(410.0, 270.0))
-.frame(
-Frame::new()
-.fill(palette.card_bg)
-.stroke(Stroke::new(1.0, palette.flyout_border))
-.corner_radius(CornerRadius::same(12))
-.inner_margin(Margin::same(22)),
-)
-.show(ctx, |ui| {
-ui.horizontal(|ui| {
-let (icon_box, _) =
-ui.allocate_exact_size(Vec2::splat(56.0), egui::Sense::hover());
-if let Some(tex) =
-self.icon_cache
-.get_or_load_custom_icon(ctx, None, 0, &exe_path)
-{
-ui.painter().image(
-tex.id(),
-icon_box,
-egui::Rect::from_min_max(
-egui::pos2(0.0, 0.0),
-egui::pos2(1.0, 1.0),
-),
-Color32::WHITE,
-);
-}
-ui.add_space(10.0);
-ui.vertical(|ui| {
-ui.label(
-RichText::new("Stack Icons")
-.size(20.0)
-.strong()
-.color(palette.text_primary),
-);
-ui.label(
-RichText::new(format!("Версия {} (64-bit)  2026 г.", env!("CARGO_PKG_VERSION")))
-.size(12.5)
-.color(palette.accent),
-);
-});
-});
-ui.add_space(12.0);
-ui.separator();
-ui.add_space(8.0);
-ui.label(
-RichText::new("Менеджер иконок программ для рабочего стола и док-панель.")
-.size(12.5)
-.color(palette.text_secondary),
-);
-ui.add_space(10.0);
+        // Модальное окно «О программе» в стиле WinUI 3 ContentDialog
+        if self.show_about {
+            egui::Window::new("О программе")
+                .title_bar(false)
+                .collapsible(false)
+                .resizable(false)
+                .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+                .fixed_size(Vec2::new(430.0, 385.0))
+                .frame(
+                    Frame::new()
+                        .fill(palette.card_bg)
+                        .stroke(Stroke::new(1.0, palette.flyout_border))
+                        .corner_radius(CornerRadius::same(12))
+                        .inner_margin(Margin::same(22)),
+                )
+                .show(ctx, |ui| {
+                    // Заголовок диалога строго по левому краю (WinUI 3 ContentDialog Title)
+                    ui.label(
+                        RichText::new("О программе")
+                            .size(15.0)
+                            .strong()
+                            .color(palette.text_secondary),
+                    );
+                    ui.add_space(12.0);
+
+                    // Иконка и название приложения
+                    ui.horizontal(|ui| {
+                        let (icon_box, _) =
+                            ui.allocate_exact_size(Vec2::splat(56.0), egui::Sense::hover());
+                        if let Some(tex) =
+                            self.icon_cache
+                                .get_or_load_custom_icon(ctx, None, 0, &exe_path)
+                        {
+                            ui.painter().image(
+                                tex.id(),
+                                icon_box,
+                                egui::Rect::from_min_max(
+                                    egui::pos2(0.0, 0.0),
+                                    egui::pos2(1.0, 1.0),
+                                ),
+                                Color32::WHITE,
+                            );
+                        }
+                        ui.add_space(10.0);
+                        ui.vertical(|ui| {
+                            ui.label(
+                                RichText::new("Stack Icons")
+                                    .size(20.0)
+                                    .strong()
+                                    .color(palette.text_primary),
+                            );
+                            ui.label(
+                                RichText::new(format!(
+                                    "Версия {} 64-bit 2026 г.",
+                                    env!("CARGO_PKG_VERSION")
+                                ))
+                                .size(12.5)
+                                .color(palette.accent),
+                            );
+                        });
+                    });
+
+                    ui.add_space(12.0);
+                    ui.separator();
+                    ui.add_space(8.0);
+
+                    ui.label(
+                        RichText::new("Современный менеджер иконок программ для рабочего стола и док панель на Windows.")
+                            .size(12.5)
+                            .color(palette.text_secondary),
+                    );
+                    ui.add_space(10.0);
+
+                    // Авторы проекта
                     ui.label(
                         RichText::new("Авторы проекта:")
                             .size(12.5)
@@ -507,13 +525,14 @@ ui.add_space(10.0);
 
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 4.0;
-                        // Укажи здесь своё имя и любую ссылку (Telegram, GitHub, сайт или портфолио)
                         ui.hyperlink_to(
-                            RichText::new("Антон Астафуров").size(12.5).color(palette.accent),
-                            "https://vk.ru/antonastdesign",
+                            RichText::new("Антон Астафуров")
+                                .size(12.5)
+                                .color(palette.accent),
+                            "https://vk.ru/antonastdesign/",
                         );
                         ui.label(
-                            RichText::new("— дизайн, сборка и тестирование")
+                            RichText::new("— доработка, дизайн и тестирование")
                                 .size(12.5)
                                 .color(palette.text_primary),
                         );
@@ -527,29 +546,74 @@ ui.add_space(10.0);
 
                     ui.add_space(6.0);
                     ui.label(
-                        RichText::new("Вдохновлено оригинальной программой StandaloneStack 2")
+                        RichText::new("Вдохновлено оригинальной программой Standalone Stack 2")
                             .size(11.5)
                             .italics()
                             .color(palette.text_secondary),
                     );
 
+                    ui.add_space(8.0);
 
-ui.add_space(14.0);
-ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-let close_btn = egui::Button::new(
-RichText::new("Закрыть")
-.color(palette.accent_text)
-.strong(),
-)
-.fill(palette.accent)
-.stroke(Stroke::NONE)
-.min_size(Vec2::new(100.0, 30.0));
-if ui.add(close_btn).clicked() {
-self.show_about = false;
-}
-});
-});
-}
+                    // Лицензия и ссылка на GitHub
+                    ui.label(
+                        RichText::new("Лицензия: Freeware (бесплатно для личного использования).")
+                            .size(11.5)
+                            .color(palette.text_secondary),
+                    );
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        ui.label(
+                            RichText::new("Исходный код программы доступен на")
+                                .size(11.5)
+                                .color(palette.text_secondary),
+                        );
+                        ui.hyperlink_to(
+                            RichText::new("GitHub").size(11.5).color(palette.accent),
+                            "https://github.com/antonastdesign/StackIcons",
+                        );
+                    });
+
+                    ui.add_space(6.0);
+
+                    // Ссылки на сообщества ВКонтакте и Reddit
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        ui.label(
+                            RichText::new("Больше информации")
+                                .size(11.5)
+                                .color(palette.text_secondary),
+                        );
+                        ui.hyperlink_to(
+                            RichText::new("ВКонтакте").size(11.5).color(palette.accent),
+                            "https://vk.ru/stackicons/",
+                        );
+                        ui.label(RichText::new("и").size(11.5).color(palette.text_secondary));
+                        ui.hyperlink_to(
+                            RichText::new("Reddit").size(11.5).color(palette.accent),
+                            "https://www.reddit.com/r/stackicons/",
+                        );
+                    });
+
+                    ui.add_space(14.0);
+
+                    // Кнопка закрытия
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let close_btn = egui::Button::new(
+                            RichText::new("Закрыть")
+                                .color(palette.accent_text)
+                                .strong(),
+                        )
+                        .fill(palette.accent)
+                        .stroke(Stroke::NONE)
+                        .min_size(Vec2::new(100.0, 30.0));
+
+                        if ui.add(close_btn).clicked() {
+                            self.show_about = false;
+                        }
+                    });
+                });
+        }
+
 // Правая рабочая область (Карточки настроек WinUI 3)
 egui::CentralPanel::default()
 .frame(

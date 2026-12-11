@@ -1,3 +1,9 @@
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateIconFromResourceEx, FindWindowW, GetWindowLongPtrW, LookupIconIdFromDirectoryEx,
+    SendMessageW, SetWindowLongPtrW, SetWindowPos, GWL_STYLE, ICON_BIG, ICON_SMALL,
+    LR_DEFAULTCOLOR, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+    WM_SETICON, WS_SYSMENU,
+};
 use crate::autostart::{ensure_user_icons_dir, is_dock_autostart_enabled, set_dock_autostart};
 use crate::config::{AppConfig, DisplayMode, DockPosition, StackProfile, ThemeSetting};
 use crate::desktop_icons::{move_stacks_to_dock, restore_stacks_to_desktop};
@@ -13,10 +19,7 @@ use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::{LPARAM, WPARAM};
-use windows::Win32::UI::WindowsAndMessaging::{
-    CreateIconFromResourceEx, FindWindowW, LookupIconIdFromDirectoryEx, SendMessageW, ICON_BIG,
-    ICON_SMALL, LR_DEFAULTCOLOR, WM_SETICON,
-};
+
 
 pub struct SettingsApp {
     config: AppConfig,
@@ -94,24 +97,196 @@ impl eframe::App for SettingsApp {
             }
         }
 
-        let is_dark = ctx.style().visuals.dark_mode;
+                let is_dark = ctx.style().visuals.dark_mode;
         if self.last_dark_state != Some(is_dark) {
             self.last_dark_state = Some(is_dark);
             crate::theme_winui::apply_winui_visuals(ctx);
             if let Some(hwnd) = get_settings_hwnd() {
+                unsafe {
+                    let h = windows::Win32::Foundation::HWND(hwnd as *mut _);
+                    let style = GetWindowLongPtrW(h, GWL_STYLE);
+                    SetWindowLongPtrW(h, GWL_STYLE, style & !(WS_SYSMENU.0 as isize));
+                    let _ = SetWindowPos(
+                        h,
+                        None,
+                        0,
+                        0,
+                        0,
+                        0,
+                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                    );
+                }
                 apply_winui_backdrop(hwnd, is_dark, BackdropMaterial::Mica);
+                ctx.request_repaint();
             }
         }
+
+
 
         let palette = WinUiPalette::from_dark_mode(is_dark);
         let exe_path = std::env::current_exe().unwrap_or_default();
 
-        // Нижняя панель управления: Док, Отступ, Автозапуск и Тема
-        egui::TopBottomPanel::bottom("winui_bottom_bar")
+                // Бесшовная верхняя шапка окна в стиле WinUI 3 (ExtendsContentIntoTitleBar)
+        egui::TopBottomPanel::top("winui_titlebar")
+            .exact_height(36.0)
+            .show_separator_line(false)
             .frame(
                 Frame::new()
                     .fill(palette.nav_bg)
-                    .stroke(Stroke::new(1.0, palette.divider))
+                    .stroke(Stroke::NONE)
+                    .inner_margin(Margin {
+                        left: 14,
+                        right: 0,
+                        top: 0,
+                        bottom: 0,
+                    }),
+            )
+            .show(ctx, |ui| {
+                let titlebar_rect = ui.max_rect();
+
+                // Кнопки управления окном в правом верхнем углу (ширина каждой 46 px, как в Windows 11)
+                let btn_w = 46.0;
+                let btn_h = titlebar_rect.height();
+                let close_rect = egui::Rect::from_min_size(
+                    egui::pos2(titlebar_rect.max.x - btn_w, titlebar_rect.min.y),
+                    Vec2::new(btn_w, btn_h),
+                );
+                let max_rect = egui::Rect::from_min_size(
+                    egui::pos2(titlebar_rect.max.x - btn_w * 2.0, titlebar_rect.min.y),
+                    Vec2::new(btn_w, btn_h),
+                );
+                let min_rect = egui::Rect::from_min_size(
+                    egui::pos2(titlebar_rect.max.x - btn_w * 3.0, titlebar_rect.min.y),
+                    Vec2::new(btn_w, btn_h),
+                );
+
+                // Зона перетаскивания окна (вся шапка левее кнопок)
+                let drag_rect = egui::Rect::from_min_max(
+                    titlebar_rect.min,
+                    egui::pos2(min_rect.min.x, titlebar_rect.max.y),
+                );
+                let drag_resp = ui.interact(
+                    drag_rect,
+                    ui.id().with("winui_titlebar_drag"),
+                    egui::Sense::click_and_drag(),
+                );
+                if drag_resp.drag_started() {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                }
+                if drag_resp.double_clicked() {
+                    let is_max = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!is_max));
+                }
+
+                // Иконка и название приложения слева
+                let icon_rect = egui::Rect::from_center_size(
+                    egui::pos2(titlebar_rect.min.x + 10.0, titlebar_rect.center().y),
+                    Vec2::splat(16.0),
+                );
+                if let Some(tex) =
+                    self.icon_cache
+                        .get_or_load_custom_icon(ctx, None, 0, &exe_path)
+                {
+                    ui.painter().image(
+                        tex.id(),
+                        icon_rect,
+                        egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                        Color32::WHITE,
+                    );
+                }
+                ui.painter().text(
+                    egui::pos2(titlebar_rect.min.x + 26.0, titlebar_rect.center().y),
+                    egui::Align2::LEFT_CENTER,
+                    "Stack Icons",
+                    egui::FontId::proportional(12.5),
+                    palette.text_primary,
+                );
+
+                // 1. Кнопка «Свернуть» (—)
+                let min_resp = ui.interact(
+                    min_rect,
+                    ui.id().with("caption_min"),
+                    egui::Sense::click(),
+                );
+                if min_resp.hovered() {
+                    ui.painter()
+                        .rect_filled(min_rect, CornerRadius::ZERO, palette.item_hover);
+                }
+                let c = min_rect.center();
+                ui.painter().line_segment(
+                    [egui::pos2(c.x - 5.0, c.y), egui::pos2(c.x + 5.0, c.y)],
+                    Stroke::new(1.1, palette.text_primary),
+                );
+                if min_resp.clicked() {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+                }
+
+                // 2. Кнопка «Развернуть / Восстановить» (▢)
+                let max_resp = ui.interact(
+                    max_rect,
+                    ui.id().with("caption_max"),
+                    egui::Sense::click(),
+                );
+                if max_resp.hovered() {
+                    ui.painter()
+                        .rect_filled(max_rect, CornerRadius::ZERO, palette.item_hover);
+                }
+                let mc = max_rect.center();
+                ui.painter().rect_stroke(
+                    egui::Rect::from_center_size(mc, Vec2::splat(9.5)),
+                    CornerRadius::same(1),
+                    Stroke::new(1.1, palette.text_primary),
+                    egui::StrokeKind::Inside,
+                );
+                if max_resp.clicked() {
+                    let is_max = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!is_max));
+                }
+
+                // 3. Кнопка «Закрыть» (✕)
+                let close_resp = ui.interact(
+                    close_rect,
+                    ui.id().with("caption_close"),
+                    egui::Sense::click(),
+                );
+                let close_fg = if close_resp.hovered() {
+                    ui.painter().rect_filled(
+                        close_rect,
+                        CornerRadius::ZERO,
+                        Color32::from_rgb(196, 43, 28), // Фирменный красный #C42B1C Windows 11
+                    );
+                    Color32::WHITE
+                } else {
+                    palette.text_primary
+                };
+                let cc = close_rect.center();
+                ui.painter().line_segment(
+                    [
+                        egui::pos2(cc.x - 4.5, cc.y - 4.5),
+                        egui::pos2(cc.x + 4.5, cc.y + 4.5),
+                    ],
+                    Stroke::new(1.15, close_fg),
+                );
+                ui.painter().line_segment(
+                    [
+                        egui::pos2(cc.x + 4.5, cc.y - 4.5),
+                        egui::pos2(cc.x - 4.5, cc.y + 4.5),
+                    ],
+                    Stroke::new(1.15, close_fg),
+                );
+                if close_resp.clicked() {
+                    std::process::exit(0);
+                }
+            });
+
+
+        // Нижняя панель управления: Док, Отступ, Автозапуск и Тема
+        egui::TopBottomPanel::bottom("winui_bottom_bar")
+            .show_separator_line(false)
+            .frame(
+                Frame::new()
+                    .fill(palette.nav_bg)
+                    .stroke(Stroke::NONE)
                     .inner_margin(Margin::symmetric(16, 10)),
             )
             .show(ctx, |ui| {
@@ -278,10 +453,11 @@ ui.label(RichText::new("Тема:").color(palette.text_secondary));
 egui::SidePanel::left("winui_nav_panel")
 .exact_width(250.0)
 .resizable(false)
+.show_separator_line(false)
 .frame(
 Frame::new()
 .fill(palette.nav_bg)
-.stroke(Stroke::new(1.0, palette.divider))
+.stroke(Stroke::NONE)
 .inner_margin(Margin::same(12)),
 )
 .show(ctx, |ui| {
@@ -621,14 +797,22 @@ self.show_about = false;
 });
 });
 }
-// Правая рабочая область (Карточки настроек WinUI 3)
-egui::CentralPanel::default()
-.frame(
-Frame::new()
-.fill(palette.content_bg)
-.inner_margin(Margin::same(22)),
-)
-.show(ctx, |ui| {
+        // Правая рабочая область (LayerOnMicaBaseAlt со скруглением сверху слева)
+        egui::CentralPanel::default()
+            .frame(
+                Frame::new()
+                    .fill(palette.content_bg)
+                    .stroke(Stroke::NONE)
+                    .corner_radius(CornerRadius {
+                        nw: 8,
+                        ne: 0,
+                        sw: 0,
+                        se: 0,
+                    })
+                    .inner_margin(Margin::same(22)),
+            )
+            .show(ctx, |ui| {
+
 let Some(idx) = self.selected_idx else {
 ui.centered_and_justified(|ui| {
 ui.label(
@@ -653,7 +837,12 @@ RichText::new("Нативное 64-битное разрешение путей 
 .color(palette.text_secondary),
 );
 ui.add_space(14.0);
-egui::ScrollArea::vertical().show(ui, |ui| {
+                egui::ScrollArea::vertical()
+                    .scroll_bar_visibility(
+                        egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded,
+                    )
+                    .show(ui, |ui| {
+
 winui_card(ui, &palette, |ui| {
 ui.label(
 RichText::new("Название стека")
@@ -879,7 +1068,8 @@ Frame::new()
 .corner_radius(CornerRadius::same(8))
 .inner_margin(Margin::same(14))
 .show(ui, |ui| {
-ui.set_width(ui.available_width());
+ui.set_width((ui.available_width() - 8.0).max(100.0));
+
 add_contents(ui);
 });
 }

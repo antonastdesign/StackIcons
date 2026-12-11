@@ -108,8 +108,9 @@ fn main() -> eframe::Result<()> {
 
         LaunchMode::Settings => {
             let mut viewport = egui::ViewportBuilder::default()
-                .with_inner_size(egui::vec2(880.0, 650.0))
+                .with_inner_size(egui::vec2(900.0, 660.0))
                 .with_min_inner_size(egui::vec2(780.0, 560.0))
+                .with_decorations(false)
                 .with_transparent(true);
 
             if let Some(icon) = load_embedded_icon() {

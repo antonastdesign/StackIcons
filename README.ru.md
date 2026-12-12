@@ -6,7 +6,7 @@
 
    <p>
     <a href="https://github.com/antonastdesign/StackIcons/releases">
-      <img src="assets/badges/download.svg" alt="Download v1.0.3" />
+      <img src="assets/badges/download.svg" alt="Download v1.0.4" />
     </a>
     <img src="assets/badges/platform.svg" alt="Platform Win 10/11 (x64)" />
     <img src="assets/badges/rust.svg" alt="Built with Rust" />
@@ -35,7 +35,7 @@
 ## 📥 Установка
 
 1. Перейдите в раздел [**Releases**](https://github.com/antonastdesign/StackIcons/releases).
-2. Скачайте установщик `StackIcons_Setup_1.0.3_x64.exe`.
+2. Скачайте установщик `StackIcons_Setup_1.0.4_x64.exe`.
 3. Запустите установку и выберите удобный режим (только для текущего пользователя без прав администратора или для всех пользователей системы).
 4. Откройте **Stack Icons**, создайте первый стек и добавьте ярлык на рабочий стол или включите Док!
 

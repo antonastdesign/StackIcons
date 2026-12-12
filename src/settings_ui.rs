@@ -1,9 +1,3 @@
-use windows::Win32::UI::WindowsAndMessaging::{
-    CreateIconFromResourceEx, FindWindowW, GetWindowLongPtrW, LookupIconIdFromDirectoryEx,
-    SendMessageW, SetWindowLongPtrW, SetWindowPos, GWL_STYLE, ICON_BIG, ICON_SMALL,
-    LR_DEFAULTCOLOR, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
-    WM_SETICON, WS_SYSMENU,
-};
 use crate::autostart::{ensure_user_icons_dir, is_dock_autostart_enabled, set_dock_autostart};
 use crate::config::{AppConfig, DisplayMode, DockPosition, StackProfile, ThemeSetting};
 use crate::desktop_icons::{move_stacks_to_dock, restore_stacks_to_desktop};
@@ -19,35 +13,46 @@ use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::{LPARAM, WPARAM};
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateIconFromResourceEx, FindWindowW, IsZoomed, LookupIconIdFromDirectoryEx, SendMessageW,
+    SetWindowPos, ShowWindow, ICON_BIG, ICON_SMALL, LR_DEFAULTCOLOR, SWP_FRAMECHANGED,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_MAXIMIZE, SW_RESTORE, WM_SETICON,
+};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NavSection {
+    Stack(usize),
+    Settings,
+}
 
 pub struct SettingsApp {
     config: AppConfig,
-    selected_idx: Option<usize>,
+    active_nav: NavSection,
     icon_cache: IconCache,
     status_message: Option<(String, bool)>,
     last_dark_state: Option<bool>,
     dock_autostart: bool,
-    show_about: bool,
+    about_expanded: bool,
     taskbar_icon_applied: bool,
 }
 
 impl SettingsApp {
     pub fn new(cc: &eframe::CreationContext<'_>, config: AppConfig) -> Self {
         apply_theme_preference(&cc.egui_ctx, config.theme);
-        let selected_idx = if config.stacks.is_empty() {
-            None
+        register_fluent_icons_font(&cc.egui_ctx);
+        let active_nav = if config.stacks.is_empty() {
+            NavSection::Settings
         } else {
-            Some(0)
+            NavSection::Stack(0)
         };
         Self {
             config,
-            selected_idx,
+            active_nav,
             icon_cache: IconCache::default(),
             status_message: None,
             last_dark_state: None,
             dock_autostart: is_dock_autostart_enabled(),
-            show_about: false,
+            about_expanded: false,
             taskbar_icon_applied: false,
         }
     }
@@ -91,6 +96,8 @@ impl eframe::App for SettingsApp {
             std::process::exit(0);
         }
 
+        handle_frameless_window_resize(ctx);
+
         if !self.taskbar_icon_applied {
             if apply_exe_icon_to_taskbar() {
                 self.taskbar_icon_applied = true;
@@ -99,34 +106,47 @@ impl eframe::App for SettingsApp {
 
                 let is_dark = ctx.style().visuals.dark_mode;
         if self.last_dark_state != Some(is_dark) {
+            let is_first_init = self.last_dark_state.is_none();
             self.last_dark_state = Some(is_dark);
             crate::theme_winui::apply_winui_visuals(ctx);
             if let Some(hwnd) = get_settings_hwnd() {
                 unsafe {
                     let h = windows::Win32::Foundation::HWND(hwnd as *mut _);
-                    let style = GetWindowLongPtrW(h, GWL_STYLE);
-                    SetWindowLongPtrW(h, GWL_STYLE, style & !(WS_SYSMENU.0 as isize));
-                    let _ = SetWindowPos(
-                        h,
-                        None,
-                        0,
-                        0,
-                        0,
-                        0,
-                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
-                    );
+                    if is_first_init {
+                        let _ = ShowWindow(h, windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL);
+                        let ppp = ctx.pixels_per_point();
+                        let w = (900.0 * ppp) as i32;
+                        let h_px = (660.0 * ppp) as i32;
+                        let _ = SetWindowPos(
+                            h,
+                            None,
+                            180,
+                            100,
+                            w,
+                            h_px,
+                            SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                        );
+                    } else {
+                        let _ = SetWindowPos(
+                            h,
+                            None,
+                            0,
+                            0,
+                            0,
+                            0,
+                            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                        );
+                    }
                 }
                 apply_winui_backdrop(hwnd, is_dark, BackdropMaterial::Mica);
                 ctx.request_repaint();
             }
         }
 
-
-
         let palette = WinUiPalette::from_dark_mode(is_dark);
         let exe_path = std::env::current_exe().unwrap_or_default();
 
-                // Бесшовная верхняя шапка окна в стиле WinUI 3 (ExtendsContentIntoTitleBar)
+        // Бесшовная верхняя шапка окна в стиле WinUI 3
         egui::TopBottomPanel::top("winui_titlebar")
             .exact_height(36.0)
             .show_separator_line(false)
@@ -144,7 +164,6 @@ impl eframe::App for SettingsApp {
             .show(ctx, |ui| {
                 let titlebar_rect = ui.max_rect();
 
-                // Кнопки управления окном в правом верхнем углу (ширина каждой 46 px, как в Windows 11)
                 let btn_w = 46.0;
                 let btn_h = titlebar_rect.height();
                 let close_rect = egui::Rect::from_min_size(
@@ -160,7 +179,6 @@ impl eframe::App for SettingsApp {
                     Vec2::new(btn_w, btn_h),
                 );
 
-                // Зона перетаскивания окна (вся шапка левее кнопок)
                 let drag_rect = egui::Rect::from_min_max(
                     titlebar_rect.min,
                     egui::pos2(min_rect.min.x, titlebar_rect.max.y),
@@ -173,12 +191,7 @@ impl eframe::App for SettingsApp {
                 if drag_resp.drag_started() {
                     ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
                 }
-                if drag_resp.double_clicked() {
-                    let is_max = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!is_max));
-                }
 
-                // Иконка и название приложения слева
                 let icon_rect = egui::Rect::from_center_size(
                     egui::pos2(titlebar_rect.min.x + 10.0, titlebar_rect.center().y),
                     Vec2::splat(16.0),
@@ -202,7 +215,7 @@ impl eframe::App for SettingsApp {
                     palette.text_primary,
                 );
 
-                // 1. Кнопка «Свернуть» (—)
+                // 1. Кнопка «Свернуть»
                 let min_resp = ui.interact(
                     min_rect,
                     ui.id().with("caption_min"),
@@ -221,7 +234,7 @@ impl eframe::App for SettingsApp {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
                 }
 
-                // 2. Кнопка «Развернуть / Восстановить» (▢)
+                // 2. Кнопка «Развернуть / Восстановить»
                 let max_resp = ui.interact(
                     max_rect,
                     ui.id().with("caption_max"),
@@ -231,19 +244,30 @@ impl eframe::App for SettingsApp {
                     ui.painter()
                         .rect_filled(max_rect, CornerRadius::ZERO, palette.item_hover);
                 }
+
+                let is_maximized = get_settings_hwnd()
+                    .map(|h| unsafe {
+                        IsZoomed(windows::Win32::Foundation::HWND(h as *mut _)).as_bool()
+                    })
+                    .unwrap_or(false);
+
                 let mc = max_rect.center();
-                ui.painter().rect_stroke(
-                    egui::Rect::from_center_size(mc, Vec2::splat(9.5)),
-                    CornerRadius::same(1),
-                    Stroke::new(1.1, palette.text_primary),
-                    egui::StrokeKind::Inside,
-                );
-                if max_resp.clicked() {
-                    let is_max = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!is_max));
+                if is_maximized {
+                    draw_fluent_glyph(ui.painter(), mc, "\u{E923}", 10.0, palette.text_primary);
+                } else {
+                    draw_fluent_glyph(ui.painter(), mc, "\u{E922}", 10.0, palette.text_primary);
                 }
 
-                // 3. Кнопка «Закрыть» (✕)
+                if max_resp.clicked() || drag_resp.double_clicked() {
+                    if let Some(h_raw) = get_settings_hwnd() {
+                        unsafe {
+                            let h = windows::Win32::Foundation::HWND(h_raw as *mut _);
+                            let _ = ShowWindow(h, if is_maximized { SW_RESTORE } else { SW_MAXIMIZE });
+                        }
+                    }
+                }
+
+                // 3. Кнопка «Закрыть»
                 let close_resp = ui.interact(
                     close_rect,
                     ui.id().with("caption_close"),
@@ -251,347 +275,274 @@ impl eframe::App for SettingsApp {
                 );
                 let close_fg = if close_resp.hovered() {
                     ui.painter().rect_filled(
-                        close_rect,
-                        CornerRadius::ZERO,
-                        Color32::from_rgb(196, 43, 28), // Фирменный красный #C42B1C Windows 11
-                    );
-                    Color32::WHITE
-                } else {
-                    palette.text_primary
-                };
-                let cc = close_rect.center();
-                ui.painter().line_segment(
-                    [
-                        egui::pos2(cc.x - 4.5, cc.y - 4.5),
-                        egui::pos2(cc.x + 4.5, cc.y + 4.5),
-                    ],
-                    Stroke::new(1.15, close_fg),
-                );
-                ui.painter().line_segment(
-                    [
-                        egui::pos2(cc.x + 4.5, cc.y - 4.5),
-                        egui::pos2(cc.x - 4.5, cc.y + 4.5),
-                    ],
-                    Stroke::new(1.15, close_fg),
-                );
-                if close_resp.clicked() {
-                    std::process::exit(0);
-                }
-            });
-
-
-        // Нижняя панель управления: Док, Отступ, Автозапуск и Тема
-        egui::TopBottomPanel::bottom("winui_bottom_bar")
+close_rect,
+CornerRadius::ZERO,
+Color32::from_rgb(196, 43, 28),
+);
+Color32::WHITE
+} else {
+palette.text_primary
+};
+let cc = close_rect.center();
+ui.painter().line_segment(
+[
+egui::pos2(cc.x - 4.5, cc.y - 4.5),
+egui::pos2(cc.x + 4.5, cc.y + 4.5),
+],
+Stroke::new(1.15, close_fg),
+);
+ui.painter().line_segment(
+[
+egui::pos2(cc.x + 4.5, cc.y - 4.5),
+egui::pos2(cc.x - 4.5, cc.y + 4.5),
+],
+Stroke::new(1.15, close_fg),
+);
+if close_resp.clicked() {
+std::process::exit(0);
+}
+});
+        // Левая панель навигации (NavigationView по стандартам WinUI 3 Gallery)
+        egui::SidePanel::left("winui_nav_panel")
+            .exact_width(250.0)
+            .resizable(false)
             .show_separator_line(false)
             .frame(
                 Frame::new()
                     .fill(palette.nav_bg)
                     .stroke(Stroke::NONE)
-                    .inner_margin(Margin::symmetric(16, 10)),
+                    .inner_margin(Margin::symmetric(12, 10)),
             )
             .show(ctx, |ui| {
+                // Заголовок группы навигации
                 ui.horizontal(|ui| {
-                    let mut dock_enabled = self.config.dock_mode;
-                    if winui_toggle_switch(ui, &mut dock_enabled, &palette) {
-                        if dock_enabled {
-                            match move_stacks_to_dock(&mut self.config) {
-                                Ok(_) => {
-                                    self.launch_dock_process();
-                                    self.status_message = Some((
-                                        "Стеки собраны в Док, координаты на столе сохранены".into(),
-                                        false,
-                                    ));
-                                }
-                                Err(e) => {
-                                    self.status_message =
-                                        Some((format!("Ошибка перевода в Док: {}", e), true));
-                                }
-                            }
-                        } else {
-                            if self.dock_autostart {
-                                let _ = set_dock_autostart(false);
-                                self.dock_autostart = false;
-                            }
-                            match restore_stacks_to_desktop(&mut self.config) {
-                                Ok(_) => {
-                                    self.status_message = Some((
-                                        "Ярлыки возвращены на рабочий стол на прежние места".into(),
-                                        false,
-                                    ));
-                                }
-                                Err(e) => {
-                                    self.status_message = Some((
-                                        format!("Ошибка возврата на рабочий стол: {}", e),
-                                        true,
-                                    ));
-                                }
-                            }
-                        }
-                    }
-
+                    ui.add_space(6.0);
                     ui.label(
-                        RichText::new("Собрать все стеки в Док")
-                            .color(palette.text_primary)
-                            .strong(),
+                        RichText::new("Мои стеки")
+                            .size(12.0)
+                            .strong()
+                            .color(palette.text_secondary),
                     );
+                });
+                ui.add_space(8.0);
 
-                    if self.config.dock_mode {
-                        ui.add_space(8.0);
-                        let pos_label = match self.config.dock_position {
-                            DockPosition::Bottom => "Снизу",
-                            DockPosition::Top => "Сверху",
-                            DockPosition::Left => "Слева",
-                            DockPosition::Right => "Справа",
-                        };
-                        let mut pos_changed = false;
-                        egui::ComboBox::from_id_salt("dock_pos_combo")
-                            .selected_text(pos_label)
-                            .width(82.0)
-                            .show_ui(ui, |ui| {
-                                pos_changed |= ui
-                                    .selectable_value(
-                                        &mut self.config.dock_position,
-                                        DockPosition::Bottom,
-                                        "Снизу",
-                                    )
-                                    .changed();
-                                pos_changed |= ui
-                                    .selectable_value(
-                                        &mut self.config.dock_position,
-                                        DockPosition::Top,
-                                        "Сверху",
-                                    )
-                                    .changed();
-                                pos_changed |= ui
-                                    .selectable_value(
-                                        &mut self.config.dock_position,
-                                        DockPosition::Left,
-                                        "Слева",
-                                    )
-                                    .changed();
-                                pos_changed |= ui
-                                    .selectable_value(
-                                        &mut self.config.dock_position,
-                                        DockPosition::Right,
-                                        "Справа",
-                                    )
-                                    .changed();
-                            });
-                        if pos_changed {
-                            self.save_quietly();
-                        }
+                // Кнопка «Создать новый стек» в стиле WinUI 3 AccentButton
+                let (add_rect, add_resp) = ui.allocate_exact_size(
+                    Vec2::new(ui.available_width(), 36.0),
+                    egui::Sense::click(),
+                );
+                let add_bg = if add_resp.is_pointer_button_down_on() {
+                    palette.accent.gamma_multiply(0.85)
+                } else if add_resp.hovered() {
+                    palette.accent.gamma_multiply(0.93)
+                } else {
+                    palette.accent
+                };
+                ui.painter()
+                    .rect_filled(add_rect, CornerRadius::same(6), add_bg);
 
-                        ui.add_space(8.0);
-                        ui.label(RichText::new("Отступ:").color(palette.text_secondary));
-                        if ui
-                            .add(
-                                egui::DragValue::new(&mut self.config.dock_margin)
-                                    .range(6.0..=200.0)
-                                    .suffix(" px"),
-                            )
-                            .changed()
-                        {
-                            self.save_quietly();
-                        }
+                // Нижний акцентный блик кнопки WinUI 3
+                ui.painter().line_segment(
+                    [
+                        egui::pos2(add_rect.min.x + 6.0, add_rect.max.y - 0.5),
+                        egui::pos2(add_rect.max.x - 6.0, add_rect.max.y - 0.5),
+                    ],
+                    Stroke::new(1.0, Color32::from_rgba_unmultiplied(0, 0, 0, 55)),
+                );
 
-                        ui.add_space(8.0);
-                        if ui
-                            .checkbox(&mut self.dock_autostart, "Автозапуск Дока")
-                            .changed()
-                        {
-                            if let Err(e) = set_dock_autostart(self.dock_autostart) {
-                                self.dock_autostart = !self.dock_autostart;
-                                self.status_message =
-                                    Some((format!("Ошибка автозапуска: {}", e), true));
-                            }
-                        }
+                // Нативный глиф плюса (\u{E710}) + текст по центру кнопки
+                let text_galley = ui.painter().layout_no_wrap(
+                    "Создать новый стек".to_owned(),
+                    egui::FontId::proportional(13.0),
+                    palette.accent_text,
+                );
+                let total_content_w = 14.0 + 8.0 + text_galley.size().x;
+                let start_x = add_rect.center().x - total_content_w * 0.5;
+                draw_fluent_glyph(
+                    ui.painter(),
+                    egui::pos2(start_x + 7.0, add_rect.center().y),
+                    "\u{E710}",
+                    12.0,
+                    palette.accent_text,
+                );
+                ui.painter().galley(
+                    egui::pos2(
+                        start_x + 22.0,
+                        add_rect.center().y - text_galley.size().y * 0.5,
+                    ),
+                    text_galley,
+                    palette.accent_text,
+                );
+
+                if add_resp.clicked() {
+                    if let Some(folder) = rfd::FileDialog::new()
+                        .set_title("Выберите папку для нового стека")
+                        .pick_folder()
+                    {
+                        let name = folder
+                            .file_name()
+                            .and_then(|n| n.to_str())
+                            .unwrap_or("Новый стек")
+                            .to_string();
+                        let ts = SystemTime::now()
+                            .duration_since(UNIX_EPOCH)
+                            .map(|d| d.as_millis())
+                            .unwrap_or(0);
+                        let id = format!("stack_{}", ts);
+                        let profile = StackProfile::new(id, name, folder);
+                        self.config.stacks.push(profile);
+                        self.active_nav = NavSection::Stack(self.config.stacks.len() - 1);
+                        self.save_quietly();
+                        self.status_message = Some((
+                            "Новый стек создан. Нажмите «Создать / обновить ярлык на рабочем столе»".into(),
+                            false,
+                        ));
                     }
+                }
 
-                    // Справа: выбор темы
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let theme_label = match self.config.theme {
-ThemeSetting::System => "Как в системе",
-ThemeSetting::Light => "Светлая",
-ThemeSetting::Dark => "Тёмная",
-};
-let mut theme_changed = false;
-egui::ComboBox::from_id_salt("theme_combo")
-.selected_text(theme_label)
-.width(120.0)
-.show_ui(ui, |ui| {
-theme_changed |= ui
-.selectable_value(
-&mut self.config.theme,
-ThemeSetting::System,
-"Как в системе",
-)
-.changed();
-theme_changed |= ui
-.selectable_value(
-&mut self.config.theme,
-ThemeSetting::Light,
-"Светлая",
-)
-.changed();
-theme_changed |= ui
-.selectable_value(
-&mut self.config.theme,
-ThemeSetting::Dark,
-"Тёмная",
-)
-.changed();
-});
-if theme_changed {
-apply_theme_preference(ctx, self.config.theme);
-self.save_quietly();
-}
-ui.label(RichText::new("Тема:").color(palette.text_secondary));
-});
-});
-});
-// Левая панель навигации (NavigationView)
-egui::SidePanel::left("winui_nav_panel")
-.exact_width(250.0)
-.resizable(false)
-.show_separator_line(false)
-.frame(
-Frame::new()
-.fill(palette.nav_bg)
-.stroke(Stroke::NONE)
-.inner_margin(Margin::same(12)),
-)
-.show(ctx, |ui| {
-ui.label(
-RichText::new("Мои стеки")
-.size(11.0)
-.strong()
-.color(palette.text_secondary),
-);
-ui.add_space(6.0);
-let add_btn = egui::Button::new(
-RichText::new("+  Создать новый стек")
-.color(palette.accent_text)
-.strong(),
-)
-.fill(palette.accent)
-.stroke(Stroke::NONE)
-.corner_radius(CornerRadius::same(6))
-.min_size(Vec2::new(ui.available_width(), 34.0));
-if ui.add(add_btn).clicked() {
-if let Some(folder) = rfd::FileDialog::new()
-.set_title("Выберите папку для нового стека")
-.pick_folder()
-{
-let name = folder
-.file_name()
-.and_then(|n| n.to_str())
-.unwrap_or("Новый стек")
-.to_string();
-let ts = SystemTime::now()
-.duration_since(UNIX_EPOCH)
-.map(|d| d.as_millis())
-.unwrap_or(0);
-let id = format!("stack_{}", ts);
-let profile = StackProfile::new(id, name, folder);
-self.config.stacks.push(profile);
-self.selected_idx = Some(self.config.stacks.len() - 1);
-self.save_quietly();
-self.status_message = Some((
-"Новый стек создан. Нажмите «Создать / обновить ярлык на рабочем столе»".into(),
-false,
-));
-}
-}
-ui.add_space(10.0);
-let mut delete_idx: Option<usize> = None;
-let list_height = (ui.available_height() - 44.0).max(120.0);
-egui::ScrollArea::vertical()
-.max_height(list_height)
-.show(ui, |ui| {
-for i in 0..self.config.stacks.len() {
-let is_selected = self.selected_idx == Some(i);
-let stack_name = self.config.stacks[i].name.clone();
-let icon_tex = self.icon_cache.get_or_load_custom_icon(
-ctx,
-self.config.stacks[i].icon_path.as_ref(),
-self.config.stacks[i].icon_index,
-&exe_path,
-);
-let row_height = 38.0;
-let (rect, resp) = ui.allocate_exact_size(
-Vec2::new(ui.available_width(), row_height),
-egui::Sense::click(),
-);
-let bg = if is_selected {
-palette.item_selected
-} else if resp.hovered() {
-palette.item_hover
-} else {
-Color32::TRANSPARENT
-};
-ui.painter().rect_filled(rect, CornerRadius::same(6), bg);
-if is_selected {
-let pill = egui::Rect::from_center_size(
-egui::pos2(rect.min.x + 3.5, rect.center().y),
-Vec2::new(3.0, 16.0),
-);
-ui.painter()
-.rect_filled(pill, CornerRadius::same(2), palette.accent);
-}
-let icon_rect = egui::Rect::from_center_size(
-egui::pos2(rect.min.x + 22.0, rect.center().y),
-Vec2::splat(20.0),
-);
-if let Some(tex) = icon_tex {
-ui.painter().image(
-tex.id(),
-icon_rect,
-egui::Rect::from_min_max(
-egui::pos2(0.0, 0.0),
-egui::pos2(1.0, 1.0),
-),
-Color32::WHITE,
-);
-}
-let text_pos = egui::pos2(rect.min.x + 40.0, rect.center().y);
-ui.painter().text(
-text_pos,
-egui::Align2::LEFT_CENTER,
-&stack_name,
-egui::FontId::proportional(13.5),
-palette.text_primary,
-);
-let del_rect = egui::Rect::from_center_size(
-egui::pos2(rect.max.x - 16.0, rect.center().y),
-Vec2::splat(22.0),
-);
-let del_hovered = ui.rect_contains_pointer(del_rect);
-if resp.hovered() || del_hovered {
+                ui.add_space(10.0);
+                let mut delete_idx: Option<usize> = None;
+                // Оставляем место снизу под разделитель (12 px) и кнопку «Настройки» (40 px)
+                let list_height = (ui.available_height() - 56.0).max(120.0);
+
+                egui::ScrollArea::vertical()
+                    .scroll_bar_visibility(
+                        egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded,
+                    )
+                    .max_height(list_height)
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 4.0;
+
+                        if self.config.stacks.is_empty() {
+                            ui.add_space(16.0);
+                            ui.vertical_centered(|ui| {
+                                ui.label(
+                                    RichText::new("Пока нет ни одного стека")
+                                        .size(12.0)
+                                        .color(palette.text_secondary),
+                                );
+                            });
+                        }
+
+                        for i in 0..self.config.stacks.len() {
+                            let is_selected = self.active_nav == NavSection::Stack(i);
+                            let stack_name = self.config.stacks[i].name.clone();
+                            let folder_hint = self.config.stacks[i]
+                                .target_folder
+                                .to_string_lossy()
+                                .to_string();
+                            let icon_tex = self.icon_cache.get_or_load_custom_icon(
+                                ctx,
+                                self.config.stacks[i].icon_path.as_ref(),
+                                self.config.stacks[i].icon_index,
+                                &exe_path,
+                            );
+
+                            let row_height = 40.0;
+                            let (rect, resp) = ui.allocate_exact_size(
+                                Vec2::new(ui.available_width(), row_height),
+                                egui::Sense::click(),
+                            );
+
+                            let bg = if is_selected {
+                                palette.item_selected
+                            } else if resp.hovered() {
+                                palette.item_hover
+                            } else {
+                                Color32::TRANSPARENT
+                            };
+                            ui.painter().rect_filled(rect, CornerRadius::same(6), bg);
+
+                            // Вертикальный индикатор-пилюля WinUI 3
+                            if is_selected {
+                                let pill = egui::Rect::from_center_size(
+                                    egui::pos2(rect.min.x + 3.5, rect.center().y),
+                                    Vec2::new(3.0, 16.0),
+                                );
+                                ui.painter()
+                                    .rect_filled(pill, CornerRadius::same(2), palette.accent);
+                            }
+
+                            // Иконка стека
+                            let icon_rect = egui::Rect::from_center_size(
+                                egui::pos2(rect.min.x + 22.0, rect.center().y),
+                                Vec2::splat(20.0),
+                            );
+                            if let Some(tex) = icon_tex {
+                                ui.painter().image(
+                                    tex.id(),
+                                    icon_rect,
+                                    egui::Rect::from_min_max(
+                                        egui::pos2(0.0, 0.0),
+                                        egui::pos2(1.0, 1.0),
+                                    ),
+                                    Color32::WHITE,
+                                );
+                            }
+
+                            // Название стека с безопасной обрезкой до кнопки удаления
+                            let text_left = rect.min.x + 40.0;
+                            let text_max_w = (rect.max.x - 34.0 - text_left).max(40.0);
+                            let mut job = egui::text::LayoutJob::simple_singleline(
+                                stack_name,
+                                egui::FontId::proportional(13.5),
+                                palette.text_primary,
+                            );
+                            job.wrap = egui::text::TextWrapping {
+                                max_width: text_max_w,
+                                max_rows: 1,
+                                break_anywhere: true,
+                                overflow_character: Some('…'),
+                            };
+                            let label_galley = ui.painter().layout_job(job);
+                            ui.painter().galley(
+                                egui::pos2(
+                                    text_left,
+                                    rect.center().y - label_galley.size().y * 0.5,
+                                ),
+                                label_galley,
+                                palette.text_primary,
+                            );
+
+                            // Кнопка удаления с нативным глифом \u{E711}
+                            let del_rect = egui::Rect::from_center_size(
+                                egui::pos2(rect.max.x - 16.0, rect.center().y),
+                                Vec2::splat(24.0),
+                            );
+                            let del_hovered = ui.rect_contains_pointer(del_rect);
+                            if resp.hovered() || del_hovered {
 if del_hovered {
 ui.painter().rect_filled(
 del_rect,
-CornerRadius::same(4),
+CornerRadius::same(5),
 Color32::from_rgba_unmultiplied(220, 53, 69, 45),
 );
 }
-ui.painter().text(
-del_rect.center(),
-egui::Align2::CENTER_CENTER,
-"×",
-egui::FontId::proportional(16.0),
-if del_hovered {
+let del_color = if del_hovered {
 Color32::from_rgb(235, 87, 87)
 } else {
 palette.text_secondary
-},
+};
+draw_fluent_glyph(
+ui.painter(),
+del_rect.center(),
+"\u{E711}",
+9.5,
+del_color,
 );
 }
 if resp.clicked() {
 if del_hovered {
 delete_idx = Some(i);
 } else {
-self.selected_idx = Some(i);
+self.active_nav = NavSection::Stack(i);
+self.status_message = None;
 }
+}
+if del_hovered {
+resp.on_hover_text("Удалить стек");
+} else {
+resp.on_hover_text(folder_hint);
 }
 }
 });
@@ -603,77 +554,390 @@ let _ = std::fs::remove_file(p);
 let storage_p = shortcut_path_in_dock_storage(&removed);
 let _ = std::fs::remove_file(storage_p);
 self.config.desktop_positions.remove(&removed.id);
-self.selected_idx = if self.config.stacks.is_empty() {
-None
+self.active_nav = if self.config.stacks.is_empty() {
+NavSection::Settings
 } else {
-Some(idx.min(self.config.stacks.len() - 1))
+NavSection::Stack(idx.min(self.config.stacks.len() - 1))
 };
 self.save_quietly();
 }
-// Кнопка «О программе» внизу боковой панели навигации
+// Нижний блок: разделитель + пункт «Настройки» (40 px, в едином ритме со стеками)
 ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
-let about_btn = egui::Button::new(
-RichText::new("ℹ  О программе").color(palette.text_primary),
-)
-.fill(Color32::TRANSPARENT)
-.stroke(Stroke::NONE)
-.min_size(Vec2::new(ui.available_width(), 32.0));
-if ui.add(about_btn).clicked() {
-self.show_about = true;
+let is_settings_selected = self.active_nav == NavSection::Settings;
+let (rect, resp) = ui.allocate_exact_size(
+Vec2::new(ui.available_width(), 40.0),
+egui::Sense::click(),
+);
+let bg = if is_settings_selected && resp.hovered() {
+    palette.item_hover
+} else if is_settings_selected {
+    palette.item_selected
+} else if resp.hovered() {
+    palette.item_hover
+} else {
+    Color32::TRANSPARENT
+};
+
+ui.painter().rect_filled(rect, CornerRadius::same(6), bg);
+if is_settings_selected {
+let pill = egui::Rect::from_center_size(
+egui::pos2(rect.min.x + 3.5, rect.center().y),
+Vec2::new(3.0, 16.0),
+);
+ui.painter()
+.rect_filled(pill, CornerRadius::same(2), palette.accent);
 }
-});
-});
-// Модальное окно «О программе» в стиле WinUI 3 ContentDialog
-if self.show_about {
-let screen_rect = ctx.screen_rect();
-egui::Area::new(egui::Id::new("about_smoke_bg"))
-.order(egui::Order::Middle)
-.fixed_pos(screen_rect.min)
-.show(ctx, |ui| {
-let (_, resp) =
-ui.allocate_exact_size(screen_rect.size(), egui::Sense::click());
-ui.painter().rect_filled(
-screen_rect,
-CornerRadius::ZERO,
-Color32::from_rgba_unmultiplied(0, 0, 0, 110),
+paint_winui_gear(
+ui.painter(),
+egui::pos2(rect.min.x + 22.0, rect.center().y),
+7.5,
+palette.text_primary,
+);
+ui.painter().text(
+egui::pos2(rect.min.x + 40.0, rect.center().y),
+egui::Align2::LEFT_CENTER,
+"Настройки",
+egui::FontId::proportional(13.5),
+palette.text_primary,
 );
 if resp.clicked() {
-self.show_about = false;
+self.active_nav = NavSection::Settings;
+self.status_message = None;
 }
+// Тонкий системный разделитель WinUI 3 над пунктом «Настройки»
+ui.add_space(4.0);
+let (sep_rect, _) = ui.allocate_exact_size(
+Vec2::new(ui.available_width(), 8.0),
+egui::Sense::hover(),
+);
+ui.painter().line_segment(
+[
+egui::pos2(sep_rect.min.x + 6.0, sep_rect.center().y),
+egui::pos2(sep_rect.max.x - 6.0, sep_rect.center().y),
+],
+Stroke::new(1.0, palette.divider),
+);
 });
-let about_bg = if is_dark {
-Color32::from_rgb(44, 44, 44)
-} else {
-Color32::from_rgb(252, 252, 252)
-};
-egui::Window::new("О программе")
-.order(egui::Order::Foreground)
-.title_bar(false)
-.collapsible(false)
-.resizable(false)
-.anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-.fixed_size(Vec2::new(430.0, 385.0))
-.frame(
-Frame::new()
-.fill(about_bg)
-.stroke(Stroke::new(1.0, palette.flyout_border))
-.corner_radius(CornerRadius::same(12))
-.inner_margin(Margin::same(22)),
-)
-.show(ctx, |ui| {
+});
+        // Правая рабочая область
+        egui::CentralPanel::default()
+            .frame(
+                Frame::new()
+                    .fill(palette.content_bg)
+                    .stroke(if is_dark {
+                        Stroke::NONE
+                    } else {
+                        Stroke::new(1.0, palette.divider)
+                    })
+                    .corner_radius(CornerRadius {
+                        nw: 8,
+                        ne: 0,
+                        sw: 0,
+                        se: 0,
+                    })
+                    .inner_margin(Margin::same(26)),
+            )
+            .show(ctx, |ui| match self.active_nav {
+                NavSection::Settings => {
+                    self.render_settings_page(ctx, ui, &palette, &exe_path);
+                }
+                NavSection::Stack(idx) => {
+                    if idx < self.config.stacks.len() {
+                        self.render_stack_editor_page(ctx, ui, idx, &palette, &exe_path);
+                    } else {
+                        self.active_nav = NavSection::Settings;
+                    }
+                }
+            });
+
+}
+}
+impl SettingsApp {
+    /// Страница «Настройки» в стиле WinUI 3 Gallery (SettingsCard + SettingsExpander)
+    fn render_settings_page(
+        &mut self,
+        ctx: &egui::Context,
+        ui: &mut egui::Ui,
+        palette: &WinUiPalette,
+        exe_path: &std::path::Path,
+    ) {
+        ui.label(
+            RichText::new("Настройки")
+                .size(26.0)
+                .strong()
+                .color(palette.text_primary),
+        );
+        ui.add_space(16.0);
+
+        egui::ScrollArea::vertical()
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
+            .show(ui, |ui| {
+                ui.label(
+                    RichText::new("Внешний вид и поведение")
+                        .size(13.5)
+                        .strong()
+                        .color(palette.text_primary),
+                );
+                ui.add_space(8.0);
+
+                // Карточка 1: Тема приложения
+                winui_settings_card(
+                    ui,
+                    palette,
+
+                    |painter, center, color| paint_palette_icon(painter, center, color),
+                    "Тема приложения",
+                    "Выберите тему оформления программы",
+
+                    |ui| {
+                        let theme_label = match self.config.theme {
+                            ThemeSetting::System => "Как в системе",
+                            ThemeSetting::Light => "Светлая",
+                            ThemeSetting::Dark => "Тёмная",
+                        };
+                        let options = [
+                            (ThemeSetting::System, "Как в системе"),
+                            (ThemeSetting::Light, "Светлая"),
+                            (ThemeSetting::Dark, "Тёмная"),
+                        ];
+                        if winui_combobox(
+                            ui,
+                            "settings_theme_combo",
+                            &mut self.config.theme,
+                            theme_label,
+                            &options,
+                            150.0,
+                            palette,
+                        ) {
+                            apply_theme_preference(ctx, self.config.theme);
+                            self.save_quietly();
+                        }
+                    },
+                );
+
+                ui.add_space(4.0);
+
+                // Карточка 2: Режим Док-панели
+                let dock_card_radius = if self.config.dock_mode {
+                    CornerRadius {
+                        nw: 6,
+                        ne: 6,
+                        sw: 0,
+                        se: 0,
+                    }
+                } else {
+                    CornerRadius::same(6)
+                };
+
+                Frame::new()
+                    .fill(palette.card_bg)
+                    .stroke(Stroke::new(1.0, palette.card_border))
+                    .corner_radius(dock_card_radius)
+                    .inner_margin(Margin::symmetric(16, 14))
+                    .show(ui, |ui| {
+                        ui.set_width((ui.available_width() - 8.0).max(100.0));
+                        ui.horizontal(|ui| {
+                            let (icon_rect, _) =
+                                ui.allocate_exact_size(Vec2::splat(24.0), egui::Sense::hover());
+                            paint_dock_icon(ui.painter(), icon_rect.center(), palette.text_primary);
+
+                            ui.add_space(10.0);
+                            ui.vertical(|ui| {
+                                ui.label(
+                                    RichText::new("Собрать все стеки в Док")
+                                        .size(13.5)
+                                        .color(palette.text_primary),
+                                );
+                                ui.label(
+                                    RichText::new(
+                                        "Скрыть ярлыки с рабочего стола и объединить стеки в панель Дока",
+                                    )
+                                    .size(11.5)
+                                    .color(palette.text_secondary),
+                                );
+                            });
+
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                let mut dock_enabled = self.config.dock_mode;
+                                if winui_toggle_switch(ui, &mut dock_enabled, palette) {
+                                    if dock_enabled {
+                                        match move_stacks_to_dock(&mut self.config) {
+                                            Ok(_) => {
+                                                self.launch_dock_process();
+                                                self.status_message = Some((
+                                                    "Стеки собраны в Док, координаты на столе сохранены".into(),
+                                                    false,
+                                                ));
+                                            }
+                                            Err(e) => {
+                                                self.status_message = Some((
+                                                    format!("Ошибка перевода в Док: {}", e),
+                                                    true,
+                                                ));
+                                            }
+                                        }
+                                    } else {
+                                        if self.dock_autostart {
+                                            let _ = set_dock_autostart(false);
+                                            self.dock_autostart = false;
+                                        }
+                                        match restore_stacks_to_desktop(&mut self.config) {
+                                            Ok(_) => {
+                                                self.status_message = Some((
+                                                    "Ярлыки возвращены на рабочий стол на прежние места".into(),
+                                                    false,
+                                                ));
+                                            }
+                                            Err(e) => {
+                                                self.status_message = Some((
+                                                    format!("Ошибка возврата на рабочий стол: {}", e),
+                                                    true,
+                                                ));
+                                            }
+                                        }
+                                    }
+                                }
+
+                                let state_text = if self.config.dock_mode {
+                                    "Вкл."
+                                } else {
+                                    "Выкл."
+                                };
+                                ui.label(
+                                    RichText::new(state_text)
+                                        .size(12.5)
+                                        .color(palette.text_secondary),
+                                );
+                            });
+                        });
+                    });
+
+                // Раскрывающаяся нижняя часть карточки Дока (Позиция, Отступ, Автозапуск)
+                if self.config.dock_mode {
+                    let sub_bg = if ctx.style().visuals.dark_mode {
+                        Color32::from_rgba_unmultiplied(38, 38, 42, 220)
+                    } else {
+                        Color32::from_rgba_unmultiplied(244, 244, 247, 235)
+                    };
+                    Frame::new()
+                        .fill(sub_bg)
+                        .stroke(Stroke::new(1.0, palette.card_border))
+                        .corner_radius(CornerRadius {
+                            nw: 0,
+                            ne: 0,
+                            sw: 6,
+                            se: 6,
+                        })
+                        .inner_margin(Margin::symmetric(16, 12))
+                        .show(ui, |ui| {
+                            ui.set_width((ui.available_width() - 8.0).max(100.0));
+                            ui.horizontal(|ui| {
+                                ui.add_space(34.0);
+                                ui.label(
+                                    RichText::new("Расположение:")
+                                        .size(12.5)
+                                        .color(palette.text_secondary),
+                                );
+                                let pos_label = match self.config.dock_position {
+                                    DockPosition::Bottom => "Снизу",
+                                    DockPosition::Top => "Сверху",
+                                    DockPosition::Left => "Слева",
+                                    DockPosition::Right => "Справа",
+                                };
+                                let pos_options = [
+                                    (DockPosition::Bottom, "Снизу"),
+                                    (DockPosition::Top, "Сверху"),
+                                    (DockPosition::Left, "Слева"),
+                                    (DockPosition::Right, "Справа"),
+                                ];
+                                if winui_combobox(
+                                    ui,
+                                    "settings_dock_pos",
+                                    &mut self.config.dock_position,
+                                    pos_label,
+                                    &pos_options,
+                                    110.0,
+                                    palette,
+                                ) {
+self.save_quietly();
+}
+ui.add_space(16.0);
 ui.label(
-RichText::new("О программе")
-.size(15.0)
-.strong()
+RichText::new("Отступ от края:")
+.size(12.5)
 .color(palette.text_secondary),
 );
-ui.add_space(12.0);
-ui.horizontal(|ui| {
+if winui_numberbox(
+ui,
+"settings_dock_margin",
+&mut self.config.dock_margin,
+6.0,
+200.0,
+2.0,
+" px",
+palette,
+) {
+self.save_quietly();
+}
+ui.add_space(16.0);
+if winui_checkbox(
+ui,
+&mut self.dock_autostart,
+"Автозапуск Дока",
+palette,
+) {
+if let Err(e) = set_dock_autostart(self.dock_autostart) {
+self.dock_autostart = !self.dock_autostart;
+self.status_message = Some((
+format!("Ошибка автозапуска: {}", e),
+true,
+));
+}
+}
+});
+});
+}
+if let Some((msg, is_err)) = &self.status_message {
+ui.add_space(8.0);
+let color = if *is_err {
+Color32::from_rgb(235, 87, 87)
+} else {
+palette.accent
+};
+ui.label(RichText::new(msg).size(12.5).color(color));
+}
+ui.add_space(20.0);
+// Секция 2: О программе (SettingsExpander)
+ui.label(
+RichText::new("О программе")
+.size(13.5)
+.strong()
+.color(palette.text_primary),
+);
+ui.add_space(8.0);
+let about_header_radius = if self.about_expanded {
+CornerRadius {
+nw: 6,
+ne: 6,
+sw: 0,
+se: 0,
+}
+} else {
+CornerRadius::same(6)
+};
+let header_resp = Frame::new()
+.fill(palette.card_bg)
+.stroke(Stroke::new(1.0, palette.card_border))
+.corner_radius(about_header_radius)
+.inner_margin(Margin::symmetric(16, 14))
+.show(ui, |ui| {
+ui.set_width((ui.available_width() - 8.0).max(100.0));
+let row_resp = ui.horizontal(|ui| {
 let (icon_box, _) =
-ui.allocate_exact_size(Vec2::splat(56.0), egui::Sense::hover());
+ui.allocate_exact_size(Vec2::splat(28.0), egui::Sense::hover());
 if let Some(tex) =
 self.icon_cache
-.get_or_load_custom_icon(ctx, None, 0, &exe_path)
+.get_or_load_custom_icon(ctx, None, 0, exe_path)
 {
 ui.painter().image(
 tex.id(),
@@ -689,23 +953,56 @@ ui.add_space(10.0);
 ui.vertical(|ui| {
 ui.label(
 RichText::new("Stack Icons")
-.size(20.0)
-.strong()
+.size(13.5)
 .color(palette.text_primary),
 );
 ui.label(
-RichText::new(format!(
-"Версия {} 64-bit 2026 г.",
-env!("CARGO_PKG_VERSION")
-))
-.size(12.5)
-.color(palette.accent),
+RichText::new("© 2026 Антон Астафуров. Все права защищены.")
+.size(11.5)
+.color(palette.text_secondary),
+);
+});
+ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+let (chev_rect, _) =
+ui.allocate_exact_size(Vec2::splat(20.0), egui::Sense::hover());
+paint_chevron(
+ui.painter(),
+chev_rect.center(),
+self.about_expanded,
+palette.text_secondary,
+);
+ui.add_space(6.0);
+ui.label(
+    RichText::new(env!("CARGO_PKG_VERSION"))
+        .size(12.5)
+        .color(palette.text_secondary),
 );
 });
 });
-ui.add_space(12.0);
-ui.separator();
-ui.add_space(8.0);
+row_resp.response.interact(egui::Sense::click())
+});
+if header_resp.inner.clicked() {
+self.about_expanded = !self.about_expanded;
+}
+if self.about_expanded {
+let sub_bg = if ctx.style().visuals.dark_mode {
+Color32::from_rgba_unmultiplied(38, 38, 42, 220)
+} else {
+Color32::from_rgba_unmultiplied(244, 244, 247, 235)
+};
+Frame::new()
+.fill(sub_bg)
+.stroke(Stroke::new(1.0, palette.card_border))
+.corner_radius(CornerRadius {
+nw: 0,
+ne: 0,
+sw: 6,
+se: 6,
+})
+.inner_margin(Margin::symmetric(16, 14))
+.show(ui, |ui| {
+ui.set_width((ui.available_width() - 8.0).max(100.0));
+ui.vertical(|ui| {
 ui.label(
 RichText::new("Современный менеджер иконок рабочего стола и док-панель на Windows.")
 .size(12.5)
@@ -725,7 +1022,7 @@ ui.hyperlink_to(
 RichText::new("Антон Астафуров")
 .size(12.5)
 .color(palette.accent),
-"vk.ru",
+"https://vk.ru/antonastdesign/",
 );
 ui.label(
 RichText::new("— доработка, дизайн и тестирование")
@@ -738,29 +1035,31 @@ RichText::new("ИИ-ассистент Google — архитектура и ра
 .size(12.5)
 .color(palette.text_primary),
 );
-ui.add_space(6.0);
+ui.add_space(8.0);
 ui.label(
 RichText::new("Вдохновлено оригинальной программой Standalone Stack 2")
 .size(11.5)
 .italics()
 .color(palette.text_secondary),
 );
+ui.add_space(10.0);
+ui.separator();
 ui.add_space(8.0);
 ui.label(
 RichText::new("Лицензия: Freeware (бесплатно для личного использования).")
-.size(11.5)
+.size(12.0)
 .color(palette.text_secondary),
 );
 ui.horizontal(|ui| {
 ui.spacing_mut().item_spacing.x = 4.0;
 ui.label(
 RichText::new("Исходный код программы доступен на")
-.size(11.5)
+.size(12.0)
 .color(palette.text_secondary),
 );
 ui.hyperlink_to(
-RichText::new("GitHub").size(11.5).color(palette.accent),
-"github.com",
+RichText::new("GitHub").size(12.0).color(palette.accent),
+"https://github.com/antonastdesign/StackIcons/",
 );
 });
 ui.add_space(6.0);
@@ -768,66 +1067,42 @@ ui.horizontal(|ui| {
 ui.spacing_mut().item_spacing.x = 4.0;
 ui.label(
 RichText::new("Больше информации")
-.size(11.5)
+.size(12.0)
 .color(palette.text_secondary),
 );
 ui.hyperlink_to(
-RichText::new("ВКонтакте").size(11.5).color(palette.accent),
-"vk.ru",
+RichText::new("ВКонтакте").size(12.0).color(palette.accent),
+"https://vk.ru/stackicons/",
 );
-ui.label(RichText::new("и").size(11.5).color(palette.text_secondary));
-ui.hyperlink_to(
-RichText::new("Reddit").size(11.5).color(palette.accent),
-"reddit.com",
-);
-});
-ui.add_space(14.0);
-ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-let close_btn = egui::Button::new(
-RichText::new("Закрыть")
-.color(palette.accent_text)
-.strong(),
-)
-.fill(palette.accent)
-.stroke(Stroke::NONE)
-.min_size(Vec2::new(100.0, 30.0));
-if ui.add(close_btn).clicked() {
-self.show_about = false;
-}
-});
-});
-}
-        // Правая рабочая область (LayerOnMicaBaseAlt со скруглением сверху слева)
-        egui::CentralPanel::default()
-            .frame(
-                Frame::new()
-                    .fill(palette.content_bg)
-                    .stroke(Stroke::NONE)
-                    .corner_radius(CornerRadius {
-                        nw: 8,
-                        ne: 0,
-                        sw: 0,
-                        se: 0,
-                    })
-                    .inner_margin(Margin::same(22)),
-            )
-            .show(ctx, |ui| {
-
-let Some(idx) = self.selected_idx else {
-ui.centered_and_justified(|ui| {
 ui.label(
-RichText::new("Создайте первый стек слева, чтобы начать")
-.size(15.0)
+RichText::new("и")
+.size(12.0)
 .color(palette.text_secondary),
 );
+ui.hyperlink_to(
+RichText::new("Reddit").size(12.0).color(palette.accent),
+"https://www.reddit.com/r/stackicons/",
+);
 });
-return;
-};
+});
+});
+}
+});
+}
+/// Страница редактирования выбранного стека
+fn render_stack_editor_page(
+&mut self,
+ctx: &egui::Context,
+ui: &mut egui::Ui,
+idx: usize,
+palette: &WinUiPalette,
+exe_path: &std::path::Path,
+) {
 let mut changed = false;
 let stack_title = self.config.stacks[idx].name.clone();
 ui.label(
 RichText::new(format!("Настройка стека: «{}»", stack_title))
-.size(20.0)
+.size(22.0)
 .strong()
 .color(palette.text_primary),
 );
@@ -837,13 +1112,10 @@ RichText::new("Нативное 64-битное разрешение путей 
 .color(palette.text_secondary),
 );
 ui.add_space(14.0);
-                egui::ScrollArea::vertical()
-                    .scroll_bar_visibility(
-                        egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded,
-                    )
-                    .show(ui, |ui| {
-
-winui_card(ui, &palette, |ui| {
+egui::ScrollArea::vertical()
+.scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
+.show(ui, |ui| {
+winui_card(ui, palette, |ui| {
 ui.label(
 RichText::new("Название стека")
 .strong()
@@ -859,9 +1131,9 @@ changed = true;
 }
 });
 ui.add_space(10.0);
-winui_card(ui, &palette, |ui| {
+winui_card(ui, palette, |ui| {
 ui.label(
-RichText::new("Целевая папка с программами или файлами")
+RichText::new("Целевая папка с ярлыками программ")
 .strong()
 .color(palette.text_primary),
 );
@@ -888,7 +1160,7 @@ changed = true;
 });
 });
 ui.add_space(10.0);
-winui_card(ui, &palette, |ui| {
+winui_card(ui, palette, |ui| {
 ui.label(
 RichText::new("Режим раскрытия")
 .strong()
@@ -907,14 +1179,14 @@ changed |= ui
 .selectable_value(
 &mut self.config.stacks[idx].mode,
 DisplayMode::Fan,
-"Веер (Fan)",
+"Веер",
 )
 .changed();
 changed |= ui
 .selectable_value(
 &mut self.config.stacks[idx].mode,
 DisplayMode::Grid,
-"Сетка (Grid)",
+"Сетка",
 )
 .changed();
 });
@@ -948,7 +1220,7 @@ egui::DragValue::new(
 });
 });
 ui.add_space(10.0);
-winui_card(ui, &palette, |ui| {
+winui_card(ui, palette, |ui| {
 ui.label(
 RichText::new("Иконка ярлыка стека")
 .strong()
@@ -969,7 +1241,7 @@ if let Some(tex) = self.icon_cache.get_or_load_custom_icon(
 ctx,
 self.config.stacks[idx].icon_path.as_ref(),
 self.config.stacks[idx].icon_index,
-&exe_path,
+exe_path,
 ) {
 let img_rect = preview_rect.shrink(6.0);
 ui.painter().image(
@@ -996,7 +1268,7 @@ RichText::new(icon_desc)
 );
 ui.add_space(6.0);
 ui.horizontal(|ui| {
-if ui.button("Выбрать иконку...").clicked() {
+if ui.button("Выбрать иконку…").clicked() {
 let mut dialog = rfd::FileDialog::new()
 .add_filter("Иконки и программы", &["ico", "exe", "dll"]);
 if let Some(icons_dir) = ensure_user_icons_dir() {
@@ -1027,9 +1299,9 @@ self.launch_test_stack(&stack_id);
 }
 ui.add_space(8.0);
 let shortcut_btn_label = if self.config.dock_mode {
-"🔄  Обновить стек в Доке"
+"Обновить стек в Доке"
 } else {
-"📌  Создать / обновить ярлык на столе"
+"Создать / обновить ярлык на рабочем столе"
 };
 if ui.button(shortcut_btn_label).clicked() {
 let profile = self.config.stacks[idx].clone();
@@ -1058,55 +1330,538 @@ ui.label(RichText::new(msg).size(12.5).color(color));
 if changed {
 self.save_quietly();
 }
-});
 }
 }
-fn winui_card(ui: &mut egui::Ui, palette: &WinUiPalette, add_contents: impl FnOnce(&mut egui::Ui)) {
-Frame::new()
-.fill(palette.card_bg)
-.stroke(Stroke::new(1.0, palette.card_border))
-.corner_radius(CornerRadius::same(8))
-.inner_margin(Margin::same(14))
-.show(ui, |ui| {
-ui.set_width((ui.available_width() - 8.0).max(100.0));
+/// Строка настройки в стиле WinUI 3 SettingsCard
+fn winui_settings_card(
+    ui: &mut egui::Ui,
+    palette: &WinUiPalette,
+    draw_icon: impl FnOnce(&egui::Painter, egui::Pos2, Color32),
+    title: &str,
+    subtitle: &str,
+    right_control: impl FnOnce(&mut egui::Ui),
+) {
+    Frame::new()
+        .fill(palette.card_bg)
+        .stroke(Stroke::new(1.0, palette.card_border))
+        .corner_radius(CornerRadius::same(6))
+        .inner_margin(Margin::symmetric(16, 14))
+        .show(ui, |ui| {
+            ui.set_width((ui.available_width() - 8.0).max(100.0));
+            ui.horizontal(|ui| {
+                let (icon_rect, _) =
+                    ui.allocate_exact_size(Vec2::splat(24.0), egui::Sense::hover());
+                draw_icon(ui.painter(), icon_rect.center(), palette.text_primary);
 
-add_contents(ui);
-});
+                ui.add_space(10.0);
+                ui.vertical(|ui| {
+                    ui.label(RichText::new(title).size(13.5).color(palette.text_primary));
+                    ui.label(
+                        RichText::new(subtitle)
+                            .size(11.5)
+                            .color(palette.text_secondary),
+                    );
+                });
+
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    right_control(ui);
+                });
+            });
+        });
 }
+
+fn winui_card(ui: &mut egui::Ui, palette: &WinUiPalette, add_contents: impl FnOnce(&mut egui::Ui)) {
+    Frame::new()
+        .fill(palette.card_bg)
+        .stroke(Stroke::new(1.0, palette.card_border))
+        .corner_radius(CornerRadius::same(8))
+        .inner_margin(Margin::same(14))
+        .show(ui, |ui| {
+            ui.set_width((ui.available_width() - 8.0).max(100.0));
+            add_contents(ui);
+        });
+}
+
 fn winui_toggle_switch(ui: &mut egui::Ui, on: &mut bool, palette: &WinUiPalette) -> bool {
-let desired_size = Vec2::new(40.0, 20.0);
-let (rect, mut resp) = ui.allocate_exact_size(desired_size, egui::Sense::click());
-if resp.clicked() {
-*on = !*on;
-resp.mark_changed();
+    let desired_size = Vec2::new(40.0, 20.0);
+    let (rect, mut resp) = ui.allocate_exact_size(desired_size, egui::Sense::click());
+    if resp.clicked() {
+        *on = !*on;
+        resp.mark_changed();
+    }
+    let how_on = ui.ctx().animate_bool_responsive(resp.id, *on);
+    let bg = if *on {
+        palette.accent
+    } else {
+        Color32::TRANSPARENT
+    };
+    let border = if *on {
+        Stroke::NONE
+    } else {
+        Stroke::new(1.2, palette.text_secondary)
+    };
+    ui.painter().rect(
+        rect,
+        CornerRadius::same(10),
+        bg,
+        border,
+        egui::StrokeKind::Inside,
+    );
+    let circle_x = egui::lerp((rect.min.x + 10.0)..=(rect.max.x - 10.0), how_on);
+    let thumb_color = if *on {
+        palette.accent_text
+    } else {
+        palette.text_secondary
+    };
+    ui.painter()
+        .circle_filled(egui::pos2(circle_x, rect.center().y), 6.0, thumb_color);
+    resp.changed()
 }
-let how_on = ui.ctx().animate_bool_responsive(resp.id, *on);
-let bg = if *on {
-palette.accent
-} else {
-Color32::TRANSPARENT
+
+/// Нативный выпадающий список в стиле WinUI 3 ComboBox + MenuFlyout с мягкой тенью
+fn winui_combobox<T: PartialEq + Copy>(
+    ui: &mut egui::Ui,
+    id_salt: &str,
+    current_value: &mut T,
+    selected_text: &str,
+    options: &[(T, &str)],
+    width: f32,
+    palette: &WinUiPalette,
+) -> bool {
+    let is_dark = ui.ctx().style().visuals.dark_mode;
+    let state_id = ui.make_persistent_id(id_salt).with("open_state");
+    let mut is_open = ui.ctx().data_mut(|d| d.get_temp::<bool>(state_id).unwrap_or(false));
+
+    let height = 32.0;
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, height), egui::Sense::click());
+
+    let bg = if resp.is_pointer_button_down_on() {
+        if is_dark {
+            Color32::from_rgb(42, 42, 42)
+        } else {
+            Color32::from_rgb(242, 242, 242)
+        }
+    } else if resp.hovered() || is_open {
+        if is_dark {
+            Color32::from_rgb(60, 60, 60)
+        } else {
+            Color32::from_rgb(246, 246, 246)
+        }
+    } else if is_dark {
+        Color32::from_rgb(53, 53, 53)
+    } else {
+        Color32::from_rgb(255, 255, 255)
+    };
+
+    let border_color = if is_dark {
+        Color32::from_rgba_unmultiplied(255, 255, 255, 16)
+    } else {
+        Color32::from_rgba_unmultiplied(0, 0, 0, 18)
+    };
+
+    ui.painter().rect(
+        rect,
+        CornerRadius::same(5),
+        bg,
+        Stroke::new(1.0, border_color),
+        egui::StrokeKind::Inside,
+    );
+
+    let bottom_line = if is_open {
+        palette.accent
+    } else if is_dark {
+        Color32::from_rgba_unmultiplied(255, 255, 255, 32)
+    } else {
+        Color32::from_rgba_unmultiplied(0, 0, 0, 42)
+    };
+    ui.painter().line_segment(
+        [
+            egui::pos2(rect.min.x + 5.0, rect.max.y - 0.5),
+            egui::pos2(rect.max.x - 5.0, rect.max.y - 0.5),
+        ],
+        Stroke::new(if is_open { 1.5 } else { 1.0 }, bottom_line),
+    );
+
+    ui.painter().text(
+        egui::pos2(rect.min.x + 12.0, rect.center().y),
+        egui::Align2::LEFT_CENTER,
+        selected_text,
+        egui::FontId::proportional(13.0),
+        palette.text_primary,
+    );
+
+    draw_fluent_glyph(
+        ui.painter(),
+        egui::pos2(rect.max.x - 14.0, rect.center().y),
+        if is_open { "\u{E70E}" } else { "\u{E70D}" },
+        10.5,
+        palette.text_secondary,
+    );
+
+    if resp.clicked() {
+        is_open = !is_open;
+    }
+
+    let mut changed = false;
+
+    if is_open {
+        let item_h = 32.0;
+        let pad = 4.0;
+        let menu_h = options.len() as f32 * item_h
+            + (options.len().saturating_sub(1)) as f32 * 2.0
+            + pad * 2.0;
+        let menu_pos = egui::pos2(rect.min.x, rect.max.y + 4.0);
+        let menu_rect = egui::Rect::from_min_size(menu_pos, Vec2::new(width, menu_h));
+
+        let clicked_outside = ui.input(|i| {
+            i.pointer.any_pressed()
+                && !i
+                    .pointer
+                    .interact_pos()
+                    .map(|p| menu_rect.contains(p) || rect.contains(p))
+                    .unwrap_or(false)
+        });
+        let esc_pressed = ui.input(|i| i.key_pressed(egui::Key::Escape));
+
+        if clicked_outside || esc_pressed {
+            is_open = false;
+        } else {
+            egui::Area::new(state_id.with("flyout_area"))
+                .order(egui::Order::Foreground)
+                .fixed_pos(menu_pos)
+                .show(ui.ctx(), |ui| {
+                    for (expand, alpha) in [(6.0, 14), (3.0, 24), (1.0, 35)] {
+                        ui.painter().rect_filled(
+                            menu_rect.expand(expand).translate(Vec2::new(0.0, 2.0)),
+                            CornerRadius::same(9),
+                            Color32::from_rgba_unmultiplied(0, 0, 0, alpha),
+                        );
+                    }
+
+                    Frame::new()
+                        .fill(palette.flyout_bg)
+                        .stroke(Stroke::new(1.0, palette.flyout_border))
+                        .corner_radius(CornerRadius::same(8))
+                        .inner_margin(Margin::same(pad as i8))
+                        .show(ui, |ui| {
+                            ui.set_width(width - pad * 2.0);
+                            ui.spacing_mut().item_spacing = Vec2::new(0.0, 2.0);
+
+                            for (val, label) in options {
+                                let is_selected = *current_value == *val;
+                                let (item_rect, item_resp) = ui.allocate_exact_size(
+                                    Vec2::new(ui.available_width(), item_h),
+                                    egui::Sense::click(),
+                                );
+
+                                let item_bg = if is_selected {
+                                    palette.item_selected
+                                } else if item_resp.hovered() {
+                                    palette.item_hover
+                                } else {
+                                    Color32::TRANSPARENT
+                                };
+                                ui.painter()
+                                    .rect_filled(item_rect, CornerRadius::same(5), item_bg);
+
+                                if is_selected {
+                                    let pill = egui::Rect::from_center_size(
+                                        egui::pos2(item_rect.min.x + 3.5, item_rect.center().y),
+                                        Vec2::new(3.0, 16.0),
+                                    );
+                                    ui.painter()
+                                        .rect_filled(pill, CornerRadius::same(2), palette.accent);
+                                }
+
+                                ui.painter().text(
+                                    egui::pos2(item_rect.min.x + 13.0, item_rect.center().y),
+                                    egui::Align2::LEFT_CENTER,
+                                    *label,
+                                    egui::FontId::proportional(13.0),
+                                    palette.text_primary,
+                                );
+
+                                if item_resp.clicked() {
+                                    if *current_value != *val {
+                                        *current_value = *val;
+                                        changed = true;
+                                    }
+                                    is_open = false;
+                                }
+                            }
+                        });
+                });
+        }
+    }
+
+    ui.ctx().data_mut(|d| d.insert_temp(state_id, is_open));
+    changed
+}
+
+/// Нативное числовое поле WinUI 3 NumberBox с кнопками ⌃ / ⌄ справа
+fn winui_numberbox(
+    ui: &mut egui::Ui,
+    id_salt: &str,
+    value: &mut f32,
+    min: f32,
+    max: f32,
+    step: f32,
+    suffix: &str,
+    palette: &WinUiPalette,
+) -> bool {
+    let is_dark = ui.ctx().style().visuals.dark_mode;
+    let width = 96.0;
+    let height = 32.0;
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, height), egui::Sense::hover());
+
+    let bg = if is_dark {
+        Color32::from_rgb(53, 53, 53)
+    } else {
+Color32::from_rgb(255, 255, 255)
 };
-let border = if *on {
-Stroke::NONE
+let border_color = if is_dark {
+Color32::from_rgba_unmultiplied(255, 255, 255, 16)
 } else {
-Stroke::new(1.2, palette.text_secondary)
+Color32::from_rgba_unmultiplied(0, 0, 0, 18)
 };
 ui.painter().rect(
 rect,
-CornerRadius::same(10),
+CornerRadius::same(5),
 bg,
-border,
+Stroke::new(1.0, border_color),
 egui::StrokeKind::Inside,
 );
-let circle_x = egui::lerp((rect.min.x + 10.0)..=(rect.max.x - 10.0), how_on);
-let thumb_color = if *on {
-palette.accent_text
+let bottom_line = if resp.hovered() {
+palette.accent
+} else if is_dark {
+Color32::from_rgba_unmultiplied(255, 255, 255, 32)
+} else {
+Color32::from_rgba_unmultiplied(0, 0, 0, 42)
+};
+ui.painter().line_segment(
+[
+egui::pos2(rect.min.x + 5.0, rect.max.y - 0.5),
+egui::pos2(rect.max.x - 5.0, rect.max.y - 0.5),
+],
+Stroke::new(1.0, bottom_line),
+);
+ui.painter().text(
+egui::pos2(rect.min.x + 10.0, rect.center().y),
+egui::Align2::LEFT_CENTER,
+format!("{:.0}{}", *value, suffix),
+egui::FontId::proportional(13.0),
+palette.text_primary,
+);
+let spin_w = 24.0;
+let up_rect = egui::Rect::from_min_size(
+egui::pos2(rect.max.x - spin_w - 2.0, rect.min.y + 2.0),
+Vec2::new(spin_w, (height - 4.0) * 0.5),
+);
+let down_rect = egui::Rect::from_min_size(
+egui::pos2(rect.max.x - spin_w - 2.0, rect.center().y),
+Vec2::new(spin_w, (height - 4.0) * 0.5),
+);
+let base_id = ui.make_persistent_id(id_salt);
+let up_resp = ui.interact(up_rect, base_id.with("up"), egui::Sense::click());
+let down_resp = ui.interact(down_rect, base_id.with("down"), egui::Sense::click());
+if up_resp.hovered() {
+ui.painter()
+.rect_filled(up_rect, CornerRadius::same(3), palette.item_hover);
+}
+if down_resp.hovered() {
+ui.painter()
+.rect_filled(down_rect, CornerRadius::same(3), palette.item_hover);
+}
+draw_fluent_glyph(
+ui.painter(),
+up_rect.center(),
+"\u{E70E}",
+8.5,
+palette.text_secondary,
+);
+draw_fluent_glyph(
+ui.painter(),
+down_rect.center(),
+"\u{E70D}",
+8.5,
+palette.text_secondary,
+);
+let mut changed = false;
+if up_resp.clicked() {
+let next = (*value + step).clamp(min, max);
+if (next - *value).abs() > f32::EPSILON {
+*value = next;
+changed = true;
+}
+}
+if down_resp.clicked() {
+let next = (*value - step).clamp(min, max);
+if (next - *value).abs() > f32::EPSILON {
+*value = next;
+changed = true;
+}
+}
+changed
+}
+/// Нативный флажок WinUI 3 CheckBox
+fn winui_checkbox(
+ui: &mut egui::Ui,
+checked: &mut bool,
+label: &str,
+palette: &WinUiPalette,
+) -> bool {
+let is_dark = ui.ctx().style().visuals.dark_mode;
+let text_galley = ui.painter().layout_no_wrap(
+label.to_owned(),
+egui::FontId::proportional(13.0),
+palette.text_primary,
+);
+let box_size = 18.0;
+let total_w = box_size + 8.0 + text_galley.size().x;
+let (rect, resp) = ui.allocate_exact_size(Vec2::new(total_w, 24.0), egui::Sense::click());
+let box_rect = egui::Rect::from_center_size(
+egui::pos2(rect.min.x + box_size * 0.5, rect.center().y),
+Vec2::splat(box_size),
+);
+if *checked {
+ui.painter()
+.rect_filled(box_rect, CornerRadius::same(4), palette.accent);
+draw_fluent_glyph(
+ui.painter(),
+box_rect.center(),
+"\u{E73E}",
+11.0,
+palette.accent_text,
+);
+} else {
+let fill = if resp.hovered() {
+palette.item_hover
+} else if is_dark {
+Color32::from_rgba_unmultiplied(255, 255, 255, 8)
+} else {
+Color32::from_rgba_unmultiplied(0, 0, 0, 6)
+};
+let border = if resp.hovered() {
+palette.text_primary
 } else {
 palette.text_secondary
 };
-ui.painter()
-.circle_filled(egui::pos2(circle_x, rect.center().y), 6.0, thumb_color);
-resp.changed()
+ui.painter().rect(
+box_rect,
+CornerRadius::same(4),
+fill,
+Stroke::new(1.2, border),
+egui::StrokeKind::Inside,
+);
+}
+ui.painter().galley(
+egui::pos2(
+box_rect.max.x + 8.0,
+rect.center().y - text_galley.size().y * 0.5,
+),
+text_galley,
+palette.text_primary,
+);
+if resp.clicked() {
+*checked = !*checked;
+return true;
+}
+false
+}
+fn register_fluent_icons_font(ctx: &egui::Context) {
+let paths = [
+r"C:\Windows\Fonts\SegoeIcons.ttf",
+r"C:\Windows\Fonts\segmdl2.ttf",
+];
+for path in paths {
+if let Ok(bytes) = std::fs::read(path) {
+let mut fonts = egui::FontDefinitions::default();
+fonts.font_data.insert(
+"fluent_icons".to_owned(),
+std::sync::Arc::new(egui::FontData::from_owned(bytes)),
+);
+fonts.families.insert(
+egui::FontFamily::Name("fluent".into()),
+vec!["fluent_icons".to_owned()],
+);
+ctx.set_fonts(fonts);
+break;
+}
+}
+}
+fn draw_fluent_glyph(
+painter: &egui::Painter,
+center: egui::Pos2,
+glyph: &str,
+size: f32,
+color: Color32,
+) {
+painter.text(
+center,
+egui::Align2::CENTER_CENTER,
+glyph,
+egui::FontId::new(size, egui::FontFamily::Name("fluent".into())),
+color,
+);
+}
+fn paint_winui_gear(painter: &egui::Painter, center: egui::Pos2, _radius: f32, color: Color32) {
+draw_fluent_glyph(painter, center, "\u{E713}", 15.0, color);
+}
+fn paint_palette_icon(painter: &egui::Painter, center: egui::Pos2, color: Color32) {
+draw_fluent_glyph(painter, center, "\u{E790}", 18.0, color);
+}
+fn paint_dock_icon(painter: &egui::Painter, center: egui::Pos2, color: Color32) {
+draw_fluent_glyph(painter, center, "\u{E90E}", 18.0, color);
+}
+fn paint_chevron(painter: &egui::Painter, center: egui::Pos2, expanded: bool, color: Color32) {
+let glyph = if expanded { "\u{E70E}" } else { "\u{E70D}" };
+draw_fluent_glyph(painter, center, glyph, 12.0, color);
+}
+/// Позволяет менять размер безрамочного окна захватом курсора за любой край или угол
+fn handle_frameless_window_resize(ctx: &egui::Context) {
+use egui::viewport::{ResizeDirection, ViewportCommand};
+let is_maximized = get_settings_hwnd()
+.map(|h| unsafe { IsZoomed(windows::Win32::Foundation::HWND(h as *mut _)).as_bool() })
+.unwrap_or(false);
+if is_maximized {
+return;
+}
+let Some(pos) = ctx.input(|i| i.pointer.hover_pos()) else {
+return;
+};
+let rect = ctx.screen_rect();
+let border = 6.0;
+let left = pos.x <= rect.min.x + border;
+let right = pos.x >= rect.max.x - border;
+let top = pos.y <= rect.min.y + border;
+let bottom = pos.y >= rect.max.y - border;
+let dir = match (left, right, top, bottom) {
+(true, false, true, false) => Some(ResizeDirection::NorthWest),
+(false, true, true, false) => Some(ResizeDirection::NorthEast),
+(true, false, false, true) => Some(ResizeDirection::SouthWest),
+(false, true, false, true) => Some(ResizeDirection::SouthEast),
+(true, false, false, false) => Some(ResizeDirection::West),
+(false, true, false, false) => Some(ResizeDirection::East),
+(false, false, true, false) => Some(ResizeDirection::North),
+(false, false, false, true) => Some(ResizeDirection::South),
+_ => None,
+};
+if let Some(direction) = dir {
+let cursor = match direction {
+ResizeDirection::North | ResizeDirection::South => egui::CursorIcon::ResizeVertical,
+ResizeDirection::East | ResizeDirection::West => egui::CursorIcon::ResizeHorizontal,
+ResizeDirection::NorthWest | ResizeDirection::SouthEast => {
+egui::CursorIcon::ResizeNwSe
+}
+ResizeDirection::NorthEast | ResizeDirection::SouthWest => {
+egui::CursorIcon::ResizeNeSw
+}
+};
+ctx.set_cursor_icon(cursor);
+if ctx.input(|i| i.pointer.primary_pressed()) {
+ctx.send_viewport_cmd(ViewportCommand::BeginResize(direction));
+}
+}
 }
 fn get_settings_hwnd() -> Option<isize> {
 unsafe {
@@ -1122,7 +1877,7 @@ Some(hwnd.0 as isize)
 }
 }
 }
-/// Принудительно устанавливает иконку из вшитого app.ico для панели задач Windows (ICON_BIG и ICON_SMALL)
+/// Принудительно устанавливает иконку из вшитого app.ico для панели задач Windows
 fn apply_exe_icon_to_taskbar() -> bool {
 let ico_bytes = include_bytes!("../assets/app.ico");
 unsafe {

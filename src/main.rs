@@ -110,6 +110,8 @@ fn main() -> eframe::Result<()> {
             let mut viewport = egui::ViewportBuilder::default()
                 .with_inner_size(egui::vec2(900.0, 660.0))
                 .with_min_inner_size(egui::vec2(780.0, 560.0))
+                .with_maximized(false)
+                .with_resizable(true)
                 .with_decorations(false)
                 .with_transparent(true);
 

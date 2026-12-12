@@ -1,0 +1,17 @@
+cargo:rerun-if-changed=assets/app.ico
+package.metadata does not exist
+"C:\\Program Files (x86)\\Windows Kits\\10\\bin\\10.0.20348.0\\x64\\rc.exe"
+"C:\\Program Files (x86)\\Windows Kits\\10\\bin\\10.0.26100.0\\x64\\rc.exe"
+"C:\\Program Files (x86)\\Windows Kits\\10\\bin\\10.0.28000.0\\x64\\rc.exe"
+Selected RC path: 'C:\Program Files (x86)\Windows Kits\10\bin\10.0.28000.0\x64\rc.exe'
+RC Output:
+Microsoft (R) Windows (R) Resource Compiler Version 10.0.10011.16384
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+------
+RC Error:
+
+------
+cargo:rustc-link-search=native=S:\Projects\StackIcons\target_v2\release\build\stack_icons/7fa399c1423ffca3\out
+cargo:rustc-link-lib=dylib=resource

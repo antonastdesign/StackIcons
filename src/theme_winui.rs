@@ -32,41 +32,49 @@ pub struct WinUiPalette {
 
 impl WinUiPalette {
     pub fn from_dark_mode(is_dark: bool) -> Self {
-        if is_dark {
+                if is_dark {
             Self {
-                 // Полупрозрачная база для просвечивания Mica в шапке и навигации
-                nav_bg: Color32::from_rgba_unmultiplied(28, 28, 30, 150),
-                // Приподнятый слой контента (LayerOnMicaBaseAltFillColorDefault)
-                content_bg: Color32::from_rgba_unmultiplied(39, 39, 42, 228),
-                card_bg: Color32::from_rgba_unmultiplied(48, 48, 52, 235),
-                card_border: Color32::from_rgba_unmultiplied(255, 255, 255, 18),
+                // Глубокий тёмный фон боковой панели (как под пунктом Motion)
+                nav_bg: Color32::from_rgba_unmultiplied(28, 32, 36, 195),
+                content_bg: Color32::from_rgba_unmultiplied(36, 40, 44, 242),
+                card_bg: Color32::from_rgba_unmultiplied(44, 48, 53, 245),
+                card_border: Color32::from_rgba_unmultiplied(255, 255, 255, 7),
                 accent: Color32::from_rgb(96, 205, 255),
                 accent_text: Color32::from_rgb(0, 0, 0),
-                text_primary: Color32::from_rgb(255, 255, 255),
-                text_secondary: Color32::from_rgb(190, 190, 190),
-                item_hover: Color32::from_rgba_unmultiplied(255, 255, 255, 14),
-                item_selected: Color32::from_rgba_unmultiplied(255, 255, 255, 22),
-                flyout_bg: Color32::from_rgba_unmultiplied(34, 34, 38, 246),
-                flyout_border: Color32::from_rgba_unmultiplied(255, 255, 255, 32),
-                divider: Color32::from_rgba_unmultiplied(255, 255, 255, 16),
+                text_primary: Color32::from_rgb(245, 247, 250),
+                text_secondary: Color32::from_rgb(158, 164, 172),
+                // Мягкая графитовая плашка при наведении (как у Menus & toolbars)
+                item_hover: Color32::from_rgba_unmultiplied(46, 51, 56, 220),
+                // Активный выбранный пункт
+                item_selected: Color32::from_rgba_unmultiplied(52, 57, 63, 235),
+                flyout_bg: Color32::from_rgb(40, 44, 49),
+                flyout_border: Color32::from_rgba_unmultiplied(255, 255, 255, 16),
+                divider: Color32::from_rgba_unmultiplied(255, 255, 255, 10),
             }
-        } else {
+                      } else {
             Self {
-                nav_bg: Color32::from_rgba_unmultiplied(243, 243, 245, 165),
-                content_bg: Color32::from_rgba_unmultiplied(249, 249, 251, 235),
-                card_bg: Color32::from_rgba_unmultiplied(255, 255, 255, 242),
-                card_border: Color32::from_rgba_unmultiplied(0, 0, 0, 16),
+                // Более глубокий серо-голубой тон Mica для шапки и левого меню
+                nav_bg: Color32::from_rgba_unmultiplied(234, 238, 242, 225),
+                // Яркая почти белая рабочая область справа (LayerOnMicaBaseAlt)
+                content_bg: Color32::from_rgba_unmultiplied(250, 251, 252, 252),
+                // Чисто белые карточки поверх рабочей области
+                card_bg: Color32::from_rgb(255, 255, 255),
+                card_border: Color32::from_rgba_unmultiplied(0, 0, 0, 12),
                 accent: Color32::from_rgb(0, 120, 212),
                 accent_text: Color32::from_rgb(255, 255, 255),
-                text_primary: Color32::from_rgb(27, 27, 27),
-                text_secondary: Color32::from_rgb(96, 96, 96),
-                item_hover: Color32::from_rgba_unmultiplied(0, 0, 0, 12),
-                item_selected: Color32::from_rgba_unmultiplied(0, 0, 0, 18),
-                flyout_bg: Color32::from_rgba_unmultiplied(250, 250, 252, 246),
-                flyout_border: Color32::from_rgba_unmultiplied(0, 0, 0, 26),
+                text_primary: Color32::from_rgb(26, 28, 30),
+                text_secondary: Color32::from_rgb(95, 100, 106),
+                // Плашка при наведении в левом меню
+                item_hover: Color32::from_rgba_unmultiplied(222, 227, 232, 235),
+                // Активный выбранный пункт
+                item_selected: Color32::from_rgba_unmultiplied(216, 222, 228, 245),
+                flyout_bg: Color32::from_rgb(252, 252, 253),
+                flyout_border: Color32::from_rgba_unmultiplied(0, 0, 0, 18),
                 divider: Color32::from_rgba_unmultiplied(0, 0, 0, 14),
             }
         }
+
+
     }
 }
 
@@ -89,16 +97,10 @@ pub fn apply_winui_visuals(ctx: &egui::Context) {
         Visuals::light()
     };
 
-    // Плотный фон для всплывающих подсказок (ToolTip), чтобы текст при наведении не сливался с фоном
-    visuals.window_fill = if is_dark {
-        Color32::from_rgb(44, 44, 48)
-    } else {
-        Color32::from_rgb(252, 252, 254)
-    };
+    visuals.window_fill = palette.flyout_bg;
     visuals.window_stroke = Stroke::new(1.0, palette.flyout_border);
-    visuals.window_corner_radius = CornerRadius::same(6);
+    visuals.window_corner_radius = CornerRadius::same(8);
     visuals.override_text_color = Some(palette.text_primary);
-
 
     visuals.panel_fill = Color32::TRANSPARENT;
     visuals.widgets.noninteractive.bg_fill = palette.card_bg;
@@ -106,23 +108,23 @@ pub fn apply_winui_visuals(ctx: &egui::Context) {
     visuals.widgets.noninteractive.corner_radius = CornerRadius::same(6);
 
     visuals.widgets.inactive.bg_fill = if is_dark {
-        Color32::from_rgb(55, 55, 58)
+        Color32::from_rgb(53, 53, 53)
     } else {
         Color32::from_rgb(255, 255, 255)
     };
     visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, palette.card_border);
-    visuals.widgets.inactive.corner_radius = CornerRadius::same(6);
+    visuals.widgets.inactive.corner_radius = CornerRadius::same(5);
 
     visuals.widgets.hovered.bg_fill = if is_dark {
-        Color32::from_rgb(66, 66, 70)
+        Color32::from_rgb(62, 62, 62)
     } else {
-        Color32::from_rgb(242, 242, 245)
+        Color32::from_rgb(245, 245, 245)
     };
     visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, palette.card_border);
-    visuals.widgets.hovered.corner_radius = CornerRadius::same(6);
+    visuals.widgets.hovered.corner_radius = CornerRadius::same(5);
 
     visuals.widgets.active.bg_fill = palette.accent;
-    visuals.widgets.active.corner_radius = CornerRadius::same(6);
+    visuals.widgets.active.corner_radius = CornerRadius::same(5);
 
     visuals.selection.bg_fill = palette.accent;
     visuals.selection.stroke = Stroke::new(1.0, palette.accent_text);
@@ -152,7 +154,6 @@ pub fn apply_winui_backdrop(hwnd_raw: isize, is_dark: bool, material: BackdropMa
             std::mem::size_of::<i32>() as u32,
         );
 
-                // Для Mica в Windows 11 достаточно cyTopHeight: 1 — это включает Mica без системных кнопок заголовка
         let margins = match material {
             BackdropMaterial::Mica => MARGINS {
                 cxLeftWidth: 0,
@@ -167,8 +168,6 @@ pub fn apply_winui_backdrop(hwnd_raw: isize, is_dark: bool, material: BackdropMa
                 cyBottomHeight: -1,
             },
         };
-        let _ = DwmExtendFrameIntoClientArea(hwnd, &margins);
-
         let _ = DwmExtendFrameIntoClientArea(hwnd, &margins);
 
         let backdrop_type = match material {

@@ -3,7 +3,7 @@
 ; Non-commercial use only.
 
 #define MyAppName "Stack Icons"
-#define MyAppVersion "1.0.3"
+#define MyAppVersion "1.0.4"
 #define MyAppPublisher "Антон Астафуров & AI Assistant Google"
 #define MyAppURL "https://stackicons.ru/"
 #define MyAppExeName "stack_icons.exe"
@@ -35,7 +35,7 @@ DefaultGroupName={#MyAppName}
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=S:\Projects\StackIcons\installer_output
-OutputBaseFilename=StackIcons_Setup_1.0.3_x64
+OutputBaseFilename=StackIcons_Setup_1.0.4_x64
 SetupIconFile=S:\Projects\StackIcons\assets\app.ico
 SolidCompression=yes
 WizardStyle=modern dynamic windows11

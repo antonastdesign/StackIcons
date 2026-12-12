@@ -1,0 +1,27 @@
+#pragma code_page(65001)
+1 VERSIONINFO
+FILEFLAGSMASK 0x3f
+FILEFLAGS 0x0
+FILESUBTYPE 0x0
+PRODUCTVERSION 1, 0, 3, 0
+FILEOS 0x40004
+FILETYPE 0x1
+FILEVERSION 1, 0, 3, 0
+{
+BLOCK "StringFileInfo"
+{
+BLOCK "000004b0"
+{
+VALUE "FileVersion", "1.0.3.0"
+VALUE "ProductVersion", "1.0.3.0"
+VALUE "ProductName", "Stack Icons"
+VALUE "FileDescription", "Stack Icons — Менеджер иконок программ для рабочего стола"
+VALUE "LegalCopyright", "Copyright © 2026 Антон Астафуров & AI Assistant Google"
+}
+}
+BLOCK "VarFileInfo" {
+VALUE "Translation", 0x0, 0x04b0
+}
+}
+1 ICON "assets/app.ico"
+

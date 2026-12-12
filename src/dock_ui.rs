@@ -2,9 +2,8 @@ use crate::config::{AppConfig, DockPosition};
 use crate::desktop_icons::restore_stacks_to_desktop;
 use crate::icons::IconCache;
 use crate::layout::get_cursor_and_work_area;
-use crate::theme_winui::{
-    apply_theme_preference, apply_winui_backdrop, BackdropMaterial, WinUiPalette,
-};
+use crate::theme_winui::{apply_dock_acrylic, apply_theme_preference, WinUiPalette};
+
 use egui::{Color32, CornerRadius, Pos2, Rect, Sense, Stroke, Vec2};
 use std::process::Command;
 use windows::core::PCWSTR;
@@ -84,17 +83,22 @@ impl eframe::App for DockApp {
             DockPosition::Bottom | DockPosition::Top
         );
 
-        let item_count = self.config.stacks.len().max(1);
+                let item_count = self.config.stacks.len().max(1);
         let btn_size = 44.0;
+        let gear_btn_w = 34.0;
         let gap = 6.0;
         let padding = 8.0;
-        let settings_extra = 54.0;
+        let sep_size = 8.0;
 
         let length = padding * 2.0
             + item_count as f32 * btn_size
             + (item_count.saturating_sub(1)) as f32 * gap
-            + settings_extra;
+            + gap
+            + sep_size
+            + gap
+            + gear_btn_w;
         let thickness = btn_size + padding * 2.0;
+
 
         let win_size = if is_horizontal {
             Vec2::new(length, thickness)
@@ -140,35 +144,37 @@ impl eframe::App for DockApp {
             keep_dock_on_desktop_layer();
         }
 
-        // Применяем нативный эффект размытия Acrylic при старте или смене темы
-        let is_dark = ctx.style().visuals.dark_mode;
-        if self.last_dark_state != Some(is_dark) {
-            if let Some(dock_hwnd) = unsafe { find_stack_dock_hwnd() } {
-                apply_winui_backdrop(dock_hwnd.0 as isize, is_dark, BackdropMaterial::Acrylic);
-                self.last_dark_state = Some(is_dark);
-            }
-        }
+             // Применяем нативное матовое размытие Acrylic при старте или смене темы
+     let is_dark = ctx.style().visuals.dark_mode;
+     if self.last_dark_state != Some(is_dark) {
+         if let Some(dock_hwnd) = unsafe { find_stack_dock_hwnd() } {
+             apply_dock_acrylic(dock_hwnd.0 as isize, is_dark);
+             self.last_dark_state = Some(is_dark);
+         }
+     }
 
-        let palette = WinUiPalette::from_dark_mode(is_dark);
-        let exe_path = std::env::current_exe().unwrap_or_default();
+     let palette = WinUiPalette::from_dark_mode(is_dark);
+     let exe_path = std::env::current_exe().unwrap_or_default();
 
-        egui::CentralPanel::default()
-            .frame(egui::Frame::NONE)
-            .show(ctx, |ui| {
-                let panel_rect = ui.max_rect().shrink(1.0);
+     egui::CentralPanel::default()
+         .frame(egui::Frame::NONE)
+         .show(ctx, |ui| {
+             let panel_rect = ui.max_rect().shrink(1.0);
 
-                ui.painter().rect(
-                    panel_rect,
-                    CornerRadius::same(10),
-                    palette.flyout_bg,
-                    Stroke::new(1.0, palette.flyout_border),
-                    egui::StrokeKind::Inside,
-                );
+             // Внутри рисуем только тонкую рамку WinUI 3 — сам фон размывается через Acrylic
+             ui.painter().rect(
+                 panel_rect,
+                 CornerRadius::same(8),
+                 Color32::TRANSPARENT,
+                 Stroke::new(1.0, palette.flyout_border),
+                 egui::StrokeKind::Inside,
+             );
+
 
                 let bg_resp =
                     ui.interact(panel_rect, ui.id().with("dock_ctx_menu"), Sense::click());
                 bg_resp.context_menu(|ui| {
-                    if ui.button("⚙  Настроить стеки...").clicked() {
+                    if ui.button("⚙  Настроить стеки").clicked() {
                         self.open_settings();
                     }
                     if ui.button("🖥  Вернуть ярлыки на рабочий стол").clicked() {
@@ -247,16 +253,21 @@ impl eframe::App for DockApp {
                         );
                     }
 
+                                        let gear_size = if is_horizontal {
+                        Vec2::new(gear_btn_w, btn_size)
+                    } else {
+                        Vec2::new(btn_size, gear_btn_w)
+                    };
                     let (gear_rect, gear_resp) =
-                        ui.allocate_exact_size(Vec2::splat(btn_size), Sense::click());
+                        ui.allocate_exact_size(gear_size, Sense::click());
                     if gear_resp.hovered() {
                         ui.painter().rect(
                             gear_rect,
                             CornerRadius::same(6),
                             palette.item_hover,
-Stroke::new(1.0, palette.card_border),
-egui::StrokeKind::Inside,
-);
+                            Stroke::new(1.0, palette.card_border),
+                            egui::StrokeKind::Inside,
+                        );
 }
 let gear_color = if gear_resp.hovered() {
 palette.text_primary

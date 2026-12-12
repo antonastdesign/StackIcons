@@ -35,10 +35,10 @@ impl WinUiPalette {
                 if is_dark {
             Self {
                 // Глубокий тёмный фон боковой панели (как под пунктом Motion)
-                nav_bg: Color32::from_rgba_unmultiplied(28, 32, 36, 195),
-                content_bg: Color32::from_rgba_unmultiplied(36, 40, 44, 242),
+                nav_bg: Color32::from_rgba_unmultiplied(28, 32, 36, 0),
+                content_bg: Color32::from_rgba_unmultiplied(36, 40, 44, 128),
                 card_bg: Color32::from_rgba_unmultiplied(44, 48, 53, 245),
-                card_border: Color32::from_rgba_unmultiplied(255, 255, 255, 7),
+                card_border: Color32::from_rgba_unmultiplied(255, 255, 255, 0),
                 accent: Color32::from_rgb(96, 205, 255),
                 accent_text: Color32::from_rgb(0, 0, 0),
                 text_primary: Color32::from_rgb(245, 247, 250),
@@ -47,8 +47,8 @@ impl WinUiPalette {
                 item_hover: Color32::from_rgba_unmultiplied(46, 51, 56, 220),
                 // Активный выбранный пункт
                 item_selected: Color32::from_rgba_unmultiplied(52, 57, 63, 235),
-                flyout_bg: Color32::from_rgb(40, 44, 49),
-                flyout_border: Color32::from_rgba_unmultiplied(255, 255, 255, 16),
+                flyout_bg: Color32::from_rgba_unmultiplied(40, 44, 49,  235),
+                flyout_border: Color32::from_rgba_unmultiplied(255, 255, 255, 0),
                 divider: Color32::from_rgba_unmultiplied(255, 255, 255, 10),
             }
                       } else {
@@ -182,3 +182,76 @@ pub fn apply_winui_backdrop(hwnd_raw: isize, is_dark: bool, material: BackdropMa
         );
     }
 }
+#[repr(C)]
+struct AccentPolicy {
+    accent_state: u32,
+    accent_flags: u32,
+    gradient_color: u32, // Формат 0xAABBGGRR
+    animation_id: u32,
+}
+
+#[repr(C)]
+struct WindowCompositionAttribData {
+    attrib: u32,
+    pv_data: *mut std::ffi::c_void,
+    cb_data: usize,
+}
+
+/// Включает настоящее матовое размытие Acrylic для панели Дока (Windows 10 и Windows 11)
+pub fn apply_dock_acrylic(hwnd_raw: isize, is_dark: bool) {
+    if hwnd_raw == 0 {
+        return;
+    }
+    let hwnd = HWND(hwnd_raw as *mut _);
+    unsafe {
+        // 1. Включаем скругление углов окна в Windows 11 (8 px)
+        let corner_pref = DWMWCP_ROUND.0;
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            &corner_pref as *const _ as *const _,
+            std::mem::size_of::<i32>() as u32,
+        );
+
+        // 3. Включаем ACCENT_ENABLE_ACRYLICBLURBEHIND (4) с тонировкой под тему
+        type SetWindowCompositionAttributeFn =
+            unsafe extern "system" fn(HWND, *mut WindowCompositionAttribData) -> i32;
+
+        let user32_name: Vec<u16> = "user32.dll\0".encode_utf16().collect();
+        if let Ok(hmodule) =
+            windows::Win32::System::LibraryLoader::GetModuleHandleW(windows::core::PCWSTR(
+                user32_name.as_ptr(),
+            ))
+        {
+            if let Some(proc) = windows::Win32::System::LibraryLoader::GetProcAddress(
+                hmodule,
+                windows::core::s!("SetWindowCompositionAttribute"),
+            ) {
+                let set_wca: SetWindowCompositionAttributeFn = std::mem::transmute(proc);
+
+                // Тонировка стекла в формате 0xAABBGGRR (AA = прозрачность тона)
+                let gradient_color: u32 = if is_dark {
+                    0xB826221E // Тёмное матовое стекло (~72% тонировки)
+                } else {
+                    0xCCFAF7F5 // Светлое матовое стекло (~80% тонировки)
+                };
+
+                let mut policy = AccentPolicy {
+                    accent_state: 4, // ACCENT_ENABLE_ACRYLICBLURBEHIND
+                    accent_flags: 2,
+                    gradient_color,
+                    animation_id: 0,
+                };
+
+                let mut data = WindowCompositionAttribData {
+                    attrib: 19, // WCA_ACCENT_POLICY
+                    pv_data: &mut policy as *mut _ as *mut std::ffi::c_void,
+                    cb_data: std::mem::size_of::<AccentPolicy>(),
+                };
+
+                let _ = set_wca(hwnd, &mut data);
+            }
+        }
+    }
+}
+

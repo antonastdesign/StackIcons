@@ -118,11 +118,13 @@ pub fn calculate_grid_layout(
 
     // Определяем, открывать ли сетку вверх (хвостик снизу) или вниз (хвостик сверху)
     let space_above = cursor.y - work_area.min.y;
-    let (window_top, tail_dir, panel_top_local) = if space_above >= total_h + 16.0 {
-        (cursor.y - total_h - 6.0, TailDirection::Bottom, 4.0)
+    let anchor_gap = 26.0; // Отступ всплывающей сетки от курсора / Дока
+    let (window_top, tail_dir, panel_top_local) = if space_above >= total_h + anchor_gap + 10.0 {
+        (cursor.y - total_h - anchor_gap, TailDirection::Bottom, 4.0)
     } else {
-        (cursor.y + 14.0, TailDirection::Top, 4.0 + tail_height)
+        (cursor.y + anchor_gap, TailDirection::Top, 4.0 + tail_height)
     };
+
 
     let panel_rect = Rect::from_min_size(Pos2::new(4.0, panel_top_local), Vec2::new(panel_w, panel_h));
 

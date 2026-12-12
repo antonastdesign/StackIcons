@@ -1,22 +1,22 @@
 #pragma code_page(65001)
 1 VERSIONINFO
-FILEOS 0x40004
 FILETYPE 0x1
+FILESUBTYPE 0x0
+FILEVERSION 1, 0, 4, 0
 FILEFLAGSMASK 0x3f
 FILEFLAGS 0x0
-FILEVERSION 1, 0, 4, 0
-FILESUBTYPE 0x0
+FILEOS 0x40004
 PRODUCTVERSION 1, 0, 4, 0
 {
 BLOCK "StringFileInfo"
 {
 BLOCK "000004b0"
 {
-VALUE "ProductName", "Stack Icons"
 VALUE "FileVersion", "1.0.4.0"
 VALUE "FileDescription", "Stack Icons — Менеджер иконок программ для рабочего стола"
-VALUE "LegalCopyright", "Copyright © 2026 Антон Астафуров & AI Assistant Google"
+VALUE "ProductName", "Stack Icons"
 VALUE "ProductVersion", "1.0.4.0"
+VALUE "LegalCopyright", "Copyright © 2026 Антон Астафуров & AI Assistant Google"
 }
 }
 BLOCK "VarFileInfo" {

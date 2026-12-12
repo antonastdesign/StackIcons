@@ -16,6 +16,8 @@
 AppId={{58BB23D8-C7E6-4CB2-B438-BFA6556C7884}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
+VersionInfoVersion={#MyAppVersion}
+VersionInfoProductVersion={#MyAppVersion}
 ;AppVerName={cm:NameAndVersion,{#EscapeConstArgument(MyAppName)},{#EscapeConstArgument(MyAppVersion)}}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}

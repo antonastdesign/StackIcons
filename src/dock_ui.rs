@@ -2,16 +2,18 @@ use crate::config::{AppConfig, DockPosition};
 use crate::desktop_icons::restore_stacks_to_desktop;
 use crate::icons::IconCache;
 use crate::layout::get_cursor_and_work_area;
-use crate::theme_winui::{apply_theme_preference, apply_winui_backdrop, BackdropMaterial, WinUiPalette};
+use crate::theme_winui::{
+    apply_theme_preference, apply_winui_backdrop, BackdropMaterial, WinUiPalette,
+};
 
 use egui::{Color32, CornerRadius, Pos2, Rect, Sense, Stroke, Vec2};
 use std::process::Command;
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::{BOOL, HWND, LPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, SetForegroundWindow,
-    SetWindowLongPtrW, SetWindowPos, ShowWindow, GWLP_HWNDPARENT, HWND_BOTTOM, SWP_NOACTIVATE,
-    SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_RESTORE,
+    EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, SetForegroundWindow, SetWindowLongPtrW,
+    SetWindowPos, ShowWindow, GWLP_HWNDPARENT, HWND_BOTTOM, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    SWP_SHOWWINDOW, SW_RESTORE,
 };
 
 pub struct DockApp {
@@ -50,7 +52,7 @@ impl DockApp {
             recycle_is_full: is_recycle_bin_full(),
         }
     }
-        fn toggle_stack(&mut self, stack_id: &str) {
+    fn toggle_stack(&mut self, stack_id: &str) {
         // Проверяем, не закрылся ли предыдущий стек сам (по клику на рабочий стол или запуску ярлыка)
         let mut was_same_open = false;
         if let Some((prev_id, mut child)) = self.active_stack.take() {
@@ -75,7 +77,6 @@ impl DockApp {
             }
         }
     }
-
 
     fn open_settings(&self) {
         unsafe {
@@ -104,7 +105,6 @@ impl eframe::App for DockApp {
         // Планируем фоновую проверку изменений конфига и статуса Корзины
         ctx.request_repaint_after(std::time::Duration::from_millis(350));
         self.recycle_is_full = is_recycle_bin_full();
-
 
         // Если stacks.json обновился из окна настроек — мгновенно применяем изменения
         if let Ok(meta) = std::fs::metadata(AppConfig::config_path()) {
@@ -163,7 +163,6 @@ impl eframe::App for DockApp {
             + gear_btn_w;
         let thickness = btn_size + padding * 2.0;
 
-
         let win_size = if is_horizontal {
             Vec2::new(length, thickness)
         } else {
@@ -180,14 +179,12 @@ impl eframe::App for DockApp {
                     work.center().x - win_size.x * 0.5,
                     work.max.y - win_size.y - margin,
                 ),
-                DockPosition::Top => Pos2::new(
-                    work.center().x - win_size.x * 0.5,
-                    work.min.y + margin,
-                ),
-                DockPosition::Left => Pos2::new(
-                    work.min.x + margin,
-                    work.center().y - win_size.y * 0.5,
-                ),
+                DockPosition::Top => {
+                    Pos2::new(work.center().x - win_size.x * 0.5, work.min.y + margin)
+                }
+                DockPosition::Left => {
+                    Pos2::new(work.min.x + margin, work.center().y - win_size.y * 0.5)
+                }
                 DockPosition::Right => Pos2::new(
                     work.max.x - win_size.x - margin,
                     work.center().y - win_size.y * 0.5,
@@ -209,32 +206,31 @@ impl eframe::App for DockApp {
             keep_dock_on_desktop_layer();
         }
 
-             // Применяем нативное матовое размытие Acrylic при старте или смене темы
-     let is_dark = ctx.style().visuals.dark_mode;
-     if self.last_dark_state != Some(is_dark) {
-         if let Some(dock_hwnd) = unsafe { find_stack_dock_hwnd() } {
-             apply_winui_backdrop(dock_hwnd.0 as isize, is_dark, BackdropMaterial::Acrylic);
-             self.last_dark_state = Some(is_dark);
-         }
-     }
+        // Применяем нативное матовое размытие Acrylic при старте или смене темы
+        let is_dark = ctx.style().visuals.dark_mode;
+        if self.last_dark_state != Some(is_dark) {
+            if let Some(dock_hwnd) = unsafe { find_stack_dock_hwnd() } {
+                apply_winui_backdrop(dock_hwnd.0 as isize, is_dark, BackdropMaterial::Acrylic);
+                self.last_dark_state = Some(is_dark);
+            }
+        }
 
-     let palette = WinUiPalette::from_dark_mode(is_dark);
-     let exe_path = std::env::current_exe().unwrap_or_default();
+        let palette = WinUiPalette::from_dark_mode(is_dark);
+        let exe_path = std::env::current_exe().unwrap_or_default();
 
-     egui::CentralPanel::default()
-         .frame(egui::Frame::NONE)
-         .show(ctx, |ui| {
-             let panel_rect = ui.max_rect().shrink(1.0);
+        egui::CentralPanel::default()
+            .frame(egui::Frame::NONE)
+            .show(ctx, |ui| {
+                let panel_rect = ui.max_rect().shrink(1.0);
 
-             // Внутри рисуем только тонкую рамку WinUI 3 — сам фон размывается через Acrylic
-             ui.painter().rect(
-                 panel_rect,
-                 CornerRadius::same(8),
-                 Color32::TRANSPARENT,
-                 Stroke::new(1.0, palette.flyout_border),
-                 egui::StrokeKind::Inside,
-             );
-
+                // Внутри рисуем только тонкую рамку WinUI 3 — сам фон размывается через Acrylic
+                ui.painter().rect(
+                    panel_rect,
+                    CornerRadius::same(8),
+                    Color32::TRANSPARENT,
+                    Stroke::new(1.0, palette.flyout_border),
+                    egui::StrokeKind::Inside,
+                );
 
                 let bg_resp =
                     ui.interact(panel_rect, ui.id().with("dock_ctx_menu"), Sense::click());
@@ -242,7 +238,8 @@ impl eframe::App for DockApp {
                     if ui.button("⚙  Настроить стеки").clicked() {
                         self.open_settings();
                     }
-                    if ui.button("🖥  Вернуть ярлыки на рабочий стол").clicked() {
+                    if ui.button("🖥  Вернуть ярлыки на рабочий стол").clicked()
+                    {
                         let _ = restore_stacks_to_desktop(&mut self.config);
                         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                     }
@@ -252,11 +249,10 @@ impl eframe::App for DockApp {
                 let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner));
 
                 let stacks_snapshot = self.config.stacks.clone();
-                
+
                 let mut stack_to_open: Option<String> = None;
                 let mut open_settings_clicked = false;
                 let mut hovered_tooltip: Option<(String, Rect)> = None;
-
 
                 let mut render_items = |ui: &mut egui::Ui, icon_cache: &mut IconCache| {
                     for stack in &stacks_snapshot {
@@ -293,12 +289,11 @@ impl eframe::App for DockApp {
                         }
 
                         if resp.hovered() {
-    hovered_tooltip = Some((stack.name.clone(), btn_rect));
-}
-
+                            hovered_tooltip = Some((stack.name.clone(), btn_rect));
+                        }
                     }
 
-                                       // Системная Корзина (если включена опция «Переместить Корзину в Док»)
+                    // Системная Корзина (если включена опция «Переместить Корзину в Док»)
                     if self.config.dock_recycle_bin {
                         let (bin_rect, bin_resp) =
                             ui.allocate_exact_size(Vec2::splat(btn_size), Sense::click());
@@ -321,7 +316,9 @@ impl eframe::App for DockApp {
                         }
 
                         let active_tex = if self.recycle_is_full {
-                            self.recycle_full_tex.as_ref().or(self.recycle_empty_tex.as_ref())
+                            self.recycle_full_tex
+                                .as_ref()
+                                .or(self.recycle_empty_tex.as_ref())
                         } else {
                             self.recycle_empty_tex.as_ref()
                         };
@@ -342,19 +339,20 @@ impl eframe::App for DockApp {
                                 .spawn();
                         }
 
-                                                bin_resp.context_menu(|ui| {
-                            if fluent_menu_item(ui, "\u{EC50}", "Открыть Корзину", &palette) {
+                        bin_resp.context_menu(|ui| {
+                            if fluent_menu_item(ui, "\u{EC50}", "Открыть Корзину", &palette)
+                            {
                                 let _ = Command::new("explorer.exe")
                                     .arg("shell:RecycleBinFolder")
                                     .spawn();
                                 ui.close_menu();
                             }
-                            if fluent_menu_item(ui, "\u{E74D}", "Очистить Корзину", &palette) {
+                            if fluent_menu_item(ui, "\u{E74D}", "Очистить Корзину", &palette)
+                            {
                                 empty_system_recycle_bin();
                                 ui.close_menu();
                             }
                         });
-
 
                         if bin_resp.hovered() {
                             let tip = if self.recycle_is_full {
@@ -365,8 +363,7 @@ impl eframe::App for DockApp {
                             hovered_tooltip = Some((tip.to_string(), bin_rect));
                         }
                     }
- 
-                    
+
                     let (sep_rect, _) = ui.allocate_exact_size(
                         if is_horizontal {
                             Vec2::new(8.0, btn_size)
@@ -393,13 +390,12 @@ impl eframe::App for DockApp {
                         );
                     }
 
-                                        let gear_size = if is_horizontal {
+                    let gear_size = if is_horizontal {
                         Vec2::new(gear_btn_w, btn_size)
                     } else {
                         Vec2::new(btn_size, gear_btn_w)
                     };
-                    let (gear_rect, gear_resp) =
-                        ui.allocate_exact_size(gear_size, Sense::click());
+                    let (gear_rect, gear_resp) = ui.allocate_exact_size(gear_size, Sense::click());
                     if gear_resp.hovered() {
                         ui.painter().rect(
                             gear_rect,
@@ -408,144 +404,149 @@ impl eframe::App for DockApp {
                             Stroke::new(1.0, palette.card_border),
                             egui::StrokeKind::Inside,
                         );
-}
-let gear_color = if gear_resp.hovered() {
-palette.text_primary
-} else {
-palette.text_secondary
-};
-paint_winui_gear(ui.painter(), gear_rect.center(), 8.5, gear_color);
-if gear_resp.clicked() {
-open_settings_clicked = true;
-}
-if gear_resp.hovered() {
-    hovered_tooltip = Some(("Настроить стеки".to_string(), gear_rect));
-}
-};
-if is_horizontal {
-child.horizontal(|ui| {
-ui.spacing_mut().item_spacing = Vec2::splat(gap);
-render_items(ui, &mut self.icon_cache);
-});
-} else {
-child.vertical(|ui| {
-ui.spacing_mut().item_spacing = Vec2::splat(gap);
-render_items(ui, &mut self.icon_cache);
-});
-}
-        if let Some(id) = stack_to_open {
-            self.toggle_stack(&id);
-        }
-        if open_settings_clicked {
-            self.open_settings();
-        }
-        render_dock_tooltip(ctx, hovered_tooltip, self.dock_pos, self.config.dock_position, &palette);
+                    }
+                    let gear_color = if gear_resp.hovered() {
+                        palette.text_primary
+                    } else {
+                        palette.text_secondary
+                    };
+                    paint_winui_gear(ui.painter(), gear_rect.center(), 8.5, gear_color);
+                    if gear_resp.clicked() {
+                        open_settings_clicked = true;
+                    }
+                    if gear_resp.hovered() {
+                        hovered_tooltip = Some(("Настроить стеки".to_string(), gear_rect));
+                    }
+                };
+                if is_horizontal {
+                    child.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::splat(gap);
+                        render_items(ui, &mut self.icon_cache);
+                    });
+                } else {
+                    child.vertical(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::splat(gap);
+                        render_items(ui, &mut self.icon_cache);
+                    });
+                }
+                if let Some(id) = stack_to_open {
+                    self.toggle_stack(&id);
+                }
+                if open_settings_clicked {
+                    self.open_settings();
+                }
+                render_dock_tooltip(
+                    ctx,
+                    hovered_tooltip,
+                    self.dock_pos,
+                    self.config.dock_position,
+                    &palette,
+                );
+            });
     }
-);
-}
 }
 fn wide_literal(s: &str) -> Vec<u16> {
-s.encode_utf16().chain(std::iter::once(0)).collect()
+    s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 /// Находит окно нашего Дока по заголовку "StackDock"
 unsafe fn find_stack_dock_hwnd() -> Option<HWND> {
-let title = wide_literal("StackDock");
-let hwnd = FindWindowW(PCWSTR::null(), PCWSTR(title.as_ptr())).ok()?;
-if hwnd.is_invalid() {
-None
-} else {
-Some(hwnd)
-}
+    let title = wide_literal("StackDock");
+    let hwnd = FindWindowW(PCWSTR::null(), PCWSTR(title.as_ptr())).ok()?;
+    if hwnd.is_invalid() {
+        None
+    } else {
+        Some(hwnd)
+    }
 }
 /// Находит системный контейнер рабочего стола (WorkerW с SHELLDLL_DefView или Progman)
 unsafe fn find_desktop_owner_hwnd() -> Option<HWND> {
-let mut found_host = HWND::default();
-extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
-unsafe {
-let defview_cls = wide_literal("SHELLDLL_DefView");
-if let Ok(def_view) =
-FindWindowExW(hwnd, None, PCWSTR(defview_cls.as_ptr()), PCWSTR::null())
-{
-if !def_view.is_invalid() {
-*(lparam.0 as *mut HWND) = hwnd;
-return BOOL(0);
-}
-}
-BOOL(1)
-}
-}
-let _ = EnumWindows(Some(enum_proc), LPARAM(&mut found_host as *mut _ as isize));
-if !found_host.is_invalid() {
-return Some(found_host);
-}
-let progman_cls = wide_literal("Progman");
-FindWindowW(PCWSTR(progman_cls.as_ptr()), PCWSTR::null())
-.ok()
-.filter(|h| !h.is_invalid())
+    let mut found_host = HWND::default();
+    extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        unsafe {
+            let defview_cls = wide_literal("SHELLDLL_DefView");
+            if let Ok(def_view) =
+                FindWindowExW(hwnd, None, PCWSTR(defview_cls.as_ptr()), PCWSTR::null())
+            {
+                if !def_view.is_invalid() {
+                    *(lparam.0 as *mut HWND) = hwnd;
+                    return BOOL(0);
+                }
+            }
+            BOOL(1)
+        }
+    }
+    let _ = EnumWindows(Some(enum_proc), LPARAM(&mut found_host as *mut _ as isize));
+    if !found_host.is_invalid() {
+        return Some(found_host);
+    }
+    let progman_cls = wide_literal("Progman");
+    FindWindowW(PCWSTR(progman_cls.as_ptr()), PCWSTR::null())
+        .ok()
+        .filter(|h| !h.is_invalid())
 }
 /// Назначает рабочий стол владельцем (Owner) окна Дока и опускает его на нижний слой Z-order
 fn attach_dock_to_desktop() -> bool {
-unsafe {
-let Some(dock_hwnd) = find_stack_dock_hwnd() else {
-return false;
-};
-let Some(desktop_hwnd) = find_desktop_owner_hwnd() else {
-return false;
-};
-let mut cls_buf = [0u16; 64];
-let _ = GetClassNameW(desktop_hwnd, &mut cls_buf);
-SetWindowLongPtrW(dock_hwnd, GWLP_HWNDPARENT, desktop_hwnd.0 as isize);
-let _ = SetWindowPos(
-dock_hwnd,
-HWND_BOTTOM,
-0,
-0,
-0,
-0,
-SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
-);
-true
-}
+    unsafe {
+        let Some(dock_hwnd) = find_stack_dock_hwnd() else {
+            return false;
+        };
+        let Some(desktop_hwnd) = find_desktop_owner_hwnd() else {
+            return false;
+        };
+        let mut cls_buf = [0u16; 64];
+        let _ = GetClassNameW(desktop_hwnd, &mut cls_buf);
+        SetWindowLongPtrW(dock_hwnd, GWLP_HWNDPARENT, desktop_hwnd.0 as isize);
+        let _ = SetWindowPos(
+            dock_hwnd,
+            HWND_BOTTOM,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+        );
+        true
+    }
 }
 /// Удерживает Док строго на уровне рабочего стола (под окнами программ, но поверх обоев)
 fn keep_dock_on_desktop_layer() {
-unsafe {
-if let Some(dock_hwnd) = find_stack_dock_hwnd() {
-let _ = SetWindowPos(
-dock_hwnd,
-HWND_BOTTOM,
-0,
-0,
-0,
-0,
-SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-);
-}
-}
+    unsafe {
+        if let Some(dock_hwnd) = find_stack_dock_hwnd() {
+            let _ = SetWindowPos(
+                dock_hwnd,
+                HWND_BOTTOM,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
+        }
+    }
 }
 /// Отрисовывает векторную контурную шестерёнку в стиле Fluent / WinUI 3
 fn paint_winui_gear(painter: &egui::Painter, center: Pos2, radius: f32, color: Color32) {
-let teeth = 8;
-let steps = teeth * 4;
-let r_outer = radius;
-let r_inner = radius * 0.76;
-let mut pts = Vec::with_capacity(steps);
-for i in 0..steps {
-let angle = (i as f32 / steps as f32) * std::f32::consts::TAU;
-let phase = i % 4;
-let r = if phase == 0 || phase == 1 {
-r_outer
-} else {
-r_inner
-};
-pts.push(Pos2::new(
-center.x + r * angle.cos(),
-center.y + r * angle.sin(),
-));
-}
-let stroke = Stroke::new(1.35, color);
-painter.add(egui::epaint::PathShape::closed_line(pts, stroke));
-painter.circle_stroke(center, radius * 0.34, stroke);
+    let teeth = 8;
+    let steps = teeth * 4;
+    let r_outer = radius;
+    let r_inner = radius * 0.76;
+    let mut pts = Vec::with_capacity(steps);
+    for i in 0..steps {
+        let angle = (i as f32 / steps as f32) * std::f32::consts::TAU;
+        let phase = i % 4;
+        let r = if phase == 0 || phase == 1 {
+            r_outer
+        } else {
+            r_inner
+        };
+        pts.push(Pos2::new(
+            center.x + r * angle.cos(),
+            center.y + r * angle.sin(),
+        ));
+    }
+    let stroke = Stroke::new(1.35, color);
+    painter.add(egui::epaint::PathShape::closed_line(pts, stroke));
+    painter.circle_stroke(center, radius * 0.34, stroke);
 }
 /// Выносная подсказка WinUI 3 для Дока (не обрезается при расположении слева или справа)
 fn render_dock_tooltip(
@@ -561,13 +562,8 @@ fn render_dock_tooltip(
         return;
     };
 
-    let galley = ctx.fonts(|f| {
-        f.layout_no_wrap(
-            text,
-            egui::FontId::proportional(12.5),
-            palette.text_primary,
-        )
-    });
+    let galley = ctx
+        .fonts(|f| f.layout_no_wrap(text, egui::FontId::proportional(12.5), palette.text_primary));
     let tip_size = galley.size() + Vec2::new(18.0, 10.0);
     let gap = 8.0;
 
@@ -606,7 +602,7 @@ fn render_dock_tooltip(
     let border = palette.flyout_border;
     let text_color = palette.text_primary;
 
-        ctx.show_viewport_immediate(tooltip_id, builder, move |ctx, _class| {
+    ctx.show_viewport_immediate(tooltip_id, builder, move |ctx, _class| {
         // Применяем системное скругление Windows 11, чтобы не было чёрных уголков
         unsafe {
             let title = wide_literal("StackDockTooltip");
@@ -634,14 +630,10 @@ fn render_dock_tooltip(
                     Stroke::new(1.0, border),
                     egui::StrokeKind::Inside,
                 );
-                ui.painter().galley(
-                    Pos2::new(9.0, 5.0),
-                    galley.clone(),
-                    text_color,
-                );
+                ui.painter()
+                    .galley(Pos2::new(9.0, 5.0), galley.clone(), text_color);
             });
     });
-
 }
 /// Проверяет через Windows Shell API, есть ли сейчас файлы в Корзине
 fn is_recycle_bin_full() -> bool {
@@ -677,10 +669,16 @@ fn load_stock_recycle_icon(ctx: &egui::Context, full: bool) -> Option<egui::Text
         SHGetStockIconInfo, SHGSI_ICON, SHGSI_LARGEICON, SHSTOCKICONINFO, SIID_RECYCLER,
         SIID_RECYCLERFULL,
     };
-    use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, DrawIconEx, GetIconInfo, DI_NORMAL};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        DestroyIcon, DrawIconEx, GetIconInfo, DI_NORMAL,
+    };
 
     unsafe {
-        let siid = if full { SIID_RECYCLERFULL } else { SIID_RECYCLER };
+        let siid = if full {
+            SIID_RECYCLERFULL
+        } else {
+            SIID_RECYCLER
+        };
         let mut sii = SHSTOCKICONINFO {
             cbSize: std::mem::size_of::<SHSTOCKICONINFO>() as u32,
             ..Default::default()
@@ -727,7 +725,17 @@ fn load_stock_recycle_icon(ctx: &egui::Context, full: bool) -> Option<egui::Text
         .ok()?;
 
         let old_obj = SelectObject(hdc, hbm);
-        let _ = DrawIconEx(hdc, 0, 0, hicon, size as i32, size as i32, 0, None, DI_NORMAL);
+        let _ = DrawIconEx(
+            hdc,
+            0,
+            0,
+            hicon,
+            size as i32,
+            size as i32,
+            0,
+            None,
+            DI_NORMAL,
+        );
 
         let mut raw_bgra = vec![0u8; size * size * 4];
         let _ = GetDIBits(
@@ -784,12 +792,7 @@ fn register_fluent_icons_font(ctx: &egui::Context) {
     }
 }
 
-fn fluent_menu_item(
-    ui: &mut egui::Ui,
-    glyph: &str,
-    label: &str,
-    palette: &WinUiPalette,
-) -> bool {
+fn fluent_menu_item(ui: &mut egui::Ui, glyph: &str, label: &str, palette: &WinUiPalette) -> bool {
     let text_galley = ui.painter().layout_no_wrap(
         label.to_owned(),
         egui::FontId::proportional(13.0),

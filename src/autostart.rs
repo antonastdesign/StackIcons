@@ -49,15 +49,8 @@ pub fn is_dock_autostart_enabled() -> bool {
             return false;
         }
 
-        let exists = RegQueryValueExW(
-            hkey,
-            PCWSTR(val_name.as_ptr()),
-            None,
-            None,
-            None,
-            None,
-        )
-        .is_ok();
+        let exists =
+            RegQueryValueExW(hkey, PCWSTR(val_name.as_ptr()), None, None, None, None).is_ok();
 
         let _ = RegCloseKey(hkey);
         exists
@@ -86,17 +79,13 @@ pub fn set_dock_autostart(enable: bool) -> Result<()> {
             let cmd = format!("\"{}\" --dock", exe.to_string_lossy());
             let cmd_wide = to_wide_str(&cmd);
             let byte_len = (cmd_wide.len() * 2) as u32;
-            let bytes = std::slice::from_raw_parts(cmd_wide.as_ptr() as *const u8, byte_len as usize);
+            let bytes =
+                std::slice::from_raw_parts(cmd_wide.as_ptr() as *const u8, byte_len as usize);
 
-            let res = RegSetValueExW(
-                hkey,
-                PCWSTR(val_name.as_ptr()),
-                0,
-                REG_SZ,
-                Some(bytes),
-            );
+            let res = RegSetValueExW(hkey, PCWSTR(val_name.as_ptr()), 0, REG_SZ, Some(bytes));
             let _ = RegCloseKey(hkey);
-            res.ok().context("Не удалось записать параметр автозапуска")?;
+            res.ok()
+                .context("Не удалось записать параметр автозапуска")?;
         } else {
             let _ = RegDeleteValueW(hkey, PCWSTR(val_name.as_ptr()));
             let _ = RegCloseKey(hkey);

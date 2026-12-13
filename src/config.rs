@@ -148,7 +148,6 @@ impl AppConfig {
             return dir;
         }
 
-
         // Запасной вариант (%APPDATA%\Stack Icons)
         if let Some(legacy) = Self::legacy_data_dir() {
             let _ = fs::create_dir_all(&legacy);
@@ -208,8 +207,8 @@ impl AppConfig {
         if let Some(parent) = path.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        let json = serde_json::to_string_pretty(self)
-            .context("Не удалось сериализовать конфигурацию")?;
+        let json =
+            serde_json::to_string_pretty(self).context("Не удалось сериализовать конфигурацию")?;
         fs::write(&path, json)
             .with_context(|| format!("Не удалось записать файл настроек: {:?}", path))?;
         Ok(())

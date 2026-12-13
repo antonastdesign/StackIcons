@@ -1,6 +1,8 @@
 use crate::autostart::{ensure_user_icons_dir, is_dock_autostart_enabled, set_dock_autostart};
 use crate::config::{AppConfig, DisplayMode, DockPosition, StackProfile, ThemeSetting};
-use crate::desktop_icons::{move_stacks_to_dock, restore_stacks_to_desktop, set_desktop_recycle_bin_hidden,};
+use crate::desktop_icons::{
+    move_stacks_to_dock, restore_stacks_to_desktop, set_desktop_recycle_bin_hidden,
+};
 use crate::icons::IconCache;
 use crate::shortcut::{
     create_or_update_shortcut, shortcut_path_in_dock_storage, shortcut_path_on_desktop,
@@ -104,7 +106,7 @@ impl eframe::App for SettingsApp {
             }
         }
 
-                let is_dark = ctx.style().visuals.dark_mode;
+        let is_dark = ctx.style().visuals.dark_mode;
         if self.last_dark_state != Some(is_dark) {
             let is_first_init = self.last_dark_state.is_none();
             self.last_dark_state = Some(is_dark);
@@ -113,7 +115,8 @@ impl eframe::App for SettingsApp {
                 unsafe {
                     let h = windows::Win32::Foundation::HWND(hwnd as *mut _);
                     if is_first_init {
-                        let _ = ShowWindow(h, windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL);
+                        let _ =
+                            ShowWindow(h, windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL);
                         let ppp = ctx.pixels_per_point();
                         let w = (900.0 * ppp) as i32;
                         let h_px = (660.0 * ppp) as i32;
@@ -134,7 +137,11 @@ impl eframe::App for SettingsApp {
                             0,
                             0,
                             0,
-                            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                            SWP_NOMOVE
+                                | SWP_NOSIZE
+                                | SWP_NOZORDER
+                                | SWP_NOACTIVATE
+                                | SWP_FRAMECHANGED,
                         );
                     }
                 }
@@ -196,9 +203,9 @@ impl eframe::App for SettingsApp {
                     egui::pos2(titlebar_rect.min.x + 10.0, titlebar_rect.center().y),
                     Vec2::splat(16.0),
                 );
-                if let Some(tex) =
-                    self.icon_cache
-                        .get_or_load_custom_icon(ctx, None, 0, &exe_path)
+                if let Some(tex) = self
+                    .icon_cache
+                    .get_or_load_custom_icon(ctx, None, 0, &exe_path)
                 {
                     ui.painter().image(
                         tex.id(),
@@ -216,11 +223,8 @@ impl eframe::App for SettingsApp {
                 );
 
                 // 1. Кнопка «Свернуть»
-                let min_resp = ui.interact(
-                    min_rect,
-                    ui.id().with("caption_min"),
-                    egui::Sense::click(),
-                );
+                let min_resp =
+                    ui.interact(min_rect, ui.id().with("caption_min"), egui::Sense::click());
                 if min_resp.hovered() {
                     ui.painter()
                         .rect_filled(min_rect, CornerRadius::ZERO, palette.item_hover);
@@ -235,11 +239,8 @@ impl eframe::App for SettingsApp {
                 }
 
                 // 2. Кнопка «Развернуть / Восстановить»
-                let max_resp = ui.interact(
-                    max_rect,
-                    ui.id().with("caption_max"),
-                    egui::Sense::click(),
-                );
+                let max_resp =
+                    ui.interact(max_rect, ui.id().with("caption_max"), egui::Sense::click());
                 if max_resp.hovered() {
                     ui.painter()
                         .rect_filled(max_rect, CornerRadius::ZERO, palette.item_hover);
@@ -262,7 +263,14 @@ impl eframe::App for SettingsApp {
                     if let Some(h_raw) = get_settings_hwnd() {
                         unsafe {
                             let h = windows::Win32::Foundation::HWND(h_raw as *mut _);
-                            let _ = ShowWindow(h, if is_maximized { SW_RESTORE } else { SW_MAXIMIZE });
+                            let _ = ShowWindow(
+                                h,
+                                if is_maximized {
+                                    SW_RESTORE
+                                } else {
+                                    SW_MAXIMIZE
+                                },
+                            );
                         }
                     }
                 }
@@ -275,33 +283,33 @@ impl eframe::App for SettingsApp {
                 );
                 let close_fg = if close_resp.hovered() {
                     ui.painter().rect_filled(
-close_rect,
-CornerRadius::ZERO,
-Color32::from_rgb(196, 43, 28),
-);
-Color32::WHITE
-} else {
-palette.text_primary
-};
-let cc = close_rect.center();
-ui.painter().line_segment(
-[
-egui::pos2(cc.x - 4.5, cc.y - 4.5),
-egui::pos2(cc.x + 4.5, cc.y + 4.5),
-],
-Stroke::new(1.15, close_fg),
-);
-ui.painter().line_segment(
-[
-egui::pos2(cc.x + 4.5, cc.y - 4.5),
-egui::pos2(cc.x - 4.5, cc.y + 4.5),
-],
-Stroke::new(1.15, close_fg),
-);
-if close_resp.clicked() {
-std::process::exit(0);
-}
-});
+                        close_rect,
+                        CornerRadius::ZERO,
+                        Color32::from_rgb(196, 43, 28),
+                    );
+                    Color32::WHITE
+                } else {
+                    palette.text_primary
+                };
+                let cc = close_rect.center();
+                ui.painter().line_segment(
+                    [
+                        egui::pos2(cc.x - 4.5, cc.y - 4.5),
+                        egui::pos2(cc.x + 4.5, cc.y + 4.5),
+                    ],
+                    Stroke::new(1.15, close_fg),
+                );
+                ui.painter().line_segment(
+                    [
+                        egui::pos2(cc.x + 4.5, cc.y - 4.5),
+                        egui::pos2(cc.x - 4.5, cc.y + 4.5),
+                    ],
+                    Stroke::new(1.15, close_fg),
+                );
+                if close_resp.clicked() {
+                    std::process::exit(0);
+                }
+            });
         // Левая панель навигации (NavigationView по стандартам WinUI 3 Gallery)
         egui::SidePanel::left("winui_nav_panel")
             .exact_width(250.0)
@@ -649,8 +657,7 @@ Stroke::new(1.0, palette.divider),
                     }
                 }
             });
-
-}
+    }
 }
 impl SettingsApp {
     /// Страница «Настройки» в стиле WinUI 3 Gallery (SettingsCard + SettingsExpander)
@@ -1141,7 +1148,7 @@ ui.horizontal(|ui| {
 });
 }
 });
-}
+    }
     /// Страница редактирования выбранного стека в стиле WinUI 3
     fn render_stack_editor_page(
         &mut self,
@@ -1222,9 +1229,11 @@ ui.horizontal(|ui| {
                                         .color(palette.text_primary),
                                 );
                                 ui.label(
-                                    RichText::new("Выберите отображение элементов: веер, сетка или авто")
-                                        .size(11.5)
-                                        .color(palette.text_secondary),
+                                    RichText::new(
+                                        "Выберите отображение элементов: веер, сетка или авто",
+                                    )
+                                    .size(11.5)
+                                    .color(palette.text_secondary),
                                 );
                             });
                         });
@@ -1364,76 +1373,76 @@ ui.horizontal(|ui| {
                                     false,
                                     palette,
                                 ) {
-let mut dialog = rfd::FileDialog::new()
-.add_filter("Иконки и программы", &["ico", "exe", "dll"]);
-if let Some(icons_dir) = ensure_user_icons_dir() {
-dialog = dialog.set_directory(icons_dir);
-}
-if let Some(file) = dialog.pick_file() {
-self.config.stacks[idx].icon_path = Some(file);
-self.config.stacks[idx].icon_index = 0;
-changed = true;
-}
-}
-if self.config.stacks[idx].icon_path.is_some() {
-ui.add_space(6.0);
-if winui_button(
-ui,
-"Сбросить",
-Some("\u{E72C}"),
-false,
-palette,
-) {
-self.config.stacks[idx].icon_path = None;
-self.config.stacks[idx].icon_index = 0;
-changed = true;
-}
-}
-});
-});
-});
-});
-ui.add_space(16.0);
-// Нижние кнопки действий с нативным глифом \u{E768} (Play)
-ui.horizontal(|ui| {
-let stack_id = self.config.stacks[idx].id.clone();
-if winui_button(ui, "Тест раскрытия", Some("\u{E768}"), false, palette) {
-self.launch_test_stack(&stack_id);
-}
-ui.add_space(8.0);
-let (shortcut_btn_label, shortcut_glyph) = if self.config.dock_mode {
-("Обновить стек в Доке", "\u{E72C}")
-} else {
-("Создать / обновить ярлык на рабочем столе", "\u{E707}")
-};
-if winui_button(ui, shortcut_btn_label, Some(shortcut_glyph), true, palette) {
-let profile = self.config.stacks[idx].clone();
-match self.sync_stack_shortcut(&profile) {
-Ok(_) => {
-self.status_message =
-Some(("Ярлык успешно обновлён".into(), false));
-}
-Err(e) => {
-self.status_message =
-Some((format!("Ошибка ярлыка: {}", e), true));
-}
-}
-}
-});
-if let Some((msg, is_err)) = &self.status_message {
-ui.add_space(8.0);
-let color = if *is_err {
-Color32::from_rgb(235, 87, 87)
-} else {
-palette.accent
-};
-ui.label(RichText::new(msg).size(12.5).color(color));
-}
-});
-if changed {
-self.save_quietly();
-}
-}
+                                    let mut dialog = rfd::FileDialog::new()
+                                        .add_filter("Иконки и программы", &["ico", "exe", "dll"]);
+                                    if let Some(icons_dir) = ensure_user_icons_dir() {
+                                        dialog = dialog.set_directory(icons_dir);
+                                    }
+                                    if let Some(file) = dialog.pick_file() {
+                                        self.config.stacks[idx].icon_path = Some(file);
+                                        self.config.stacks[idx].icon_index = 0;
+                                        changed = true;
+                                    }
+                                }
+                                if self.config.stacks[idx].icon_path.is_some() {
+                                    ui.add_space(6.0);
+                                    if winui_button(
+                                        ui,
+                                        "Сбросить",
+                                        Some("\u{E72C}"),
+                                        false,
+                                        palette,
+                                    ) {
+                                        self.config.stacks[idx].icon_path = None;
+                                        self.config.stacks[idx].icon_index = 0;
+                                        changed = true;
+                                    }
+                                }
+                            });
+                        });
+                    });
+                });
+                ui.add_space(16.0);
+                // Нижние кнопки действий с нативным глифом \u{E768} (Play)
+                ui.horizontal(|ui| {
+                    let stack_id = self.config.stacks[idx].id.clone();
+                    if winui_button(ui, "Тест раскрытия", Some("\u{E768}"), false, palette)
+                    {
+                        self.launch_test_stack(&stack_id);
+                    }
+                    ui.add_space(8.0);
+                    let (shortcut_btn_label, shortcut_glyph) = if self.config.dock_mode {
+                        ("Обновить стек в Доке", "\u{E72C}")
+                    } else {
+                        ("Создать / обновить ярлык на рабочем столе", "\u{E707}")
+                    };
+                    if winui_button(ui, shortcut_btn_label, Some(shortcut_glyph), true, palette) {
+                        let profile = self.config.stacks[idx].clone();
+                        match self.sync_stack_shortcut(&profile) {
+                            Ok(_) => {
+                                self.status_message =
+                                    Some(("Ярлык успешно обновлён".into(), false));
+                            }
+                            Err(e) => {
+                                self.status_message = Some((format!("Ошибка ярлыка: {}", e), true));
+                            }
+                        }
+                    }
+                });
+                if let Some((msg, is_err)) = &self.status_message {
+                    ui.add_space(8.0);
+                    let color = if *is_err {
+                        Color32::from_rgb(235, 87, 87)
+                    } else {
+                        palette.accent
+                    };
+                    ui.label(RichText::new(msg).size(12.5).color(color));
+                }
+            });
+        if changed {
+            self.save_quietly();
+        }
+    }
 }
 /// Строка настройки в стиле WinUI 3 SettingsCard
 fn winui_settings_card(
@@ -1535,7 +1544,9 @@ fn winui_combobox<T: PartialEq + Copy>(
 ) -> bool {
     let is_dark = ui.ctx().style().visuals.dark_mode;
     let state_id = ui.make_persistent_id(id_salt).with("open_state");
-    let mut is_open = ui.ctx().data_mut(|d| d.get_temp::<bool>(state_id).unwrap_or(false));
+    let mut is_open = ui
+        .ctx()
+        .data_mut(|d| d.get_temp::<bool>(state_id).unwrap_or(false));
 
     let height = 32.0;
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, height), egui::Sense::click());
@@ -1674,8 +1685,11 @@ fn winui_combobox<T: PartialEq + Copy>(
                                         egui::pos2(item_rect.min.x + 3.5, item_rect.center().y),
                                         Vec2::new(3.0, 16.0),
                                     );
-                                    ui.painter()
-                                        .rect_filled(pill, CornerRadius::same(2), palette.accent);
+                                    ui.painter().rect_filled(
+                                        pill,
+                                        CornerRadius::same(2),
+                                        palette.accent,
+                                    );
                                 }
 
                                 ui.painter().text(
@@ -1722,344 +1736,315 @@ fn winui_numberbox(
     let bg = if is_dark {
         Color32::from_rgb(53, 53, 53)
     } else {
-Color32::from_rgb(255, 255, 255)
-};
-let border_color = if is_dark {
-Color32::from_rgba_unmultiplied(255, 255, 255, 16)
-} else {
-Color32::from_rgba_unmultiplied(0, 0, 0, 18)
-};
-ui.painter().rect(
-rect,
-CornerRadius::same(5),
-bg,
-Stroke::new(1.0, border_color),
-egui::StrokeKind::Inside,
-);
-let bottom_line = if resp.hovered() {
-palette.accent
-} else if is_dark {
-Color32::from_rgba_unmultiplied(255, 255, 255, 32)
-} else {
-Color32::from_rgba_unmultiplied(0, 0, 0, 42)
-};
-ui.painter().line_segment(
-[
-egui::pos2(rect.min.x + 5.0, rect.max.y - 0.5),
-egui::pos2(rect.max.x - 5.0, rect.max.y - 0.5),
-],
-Stroke::new(1.0, bottom_line),
-);
-ui.painter().text(
-egui::pos2(rect.min.x + 10.0, rect.center().y),
-egui::Align2::LEFT_CENTER,
-format!("{:.0}{}", *value, suffix),
-egui::FontId::proportional(13.0),
-palette.text_primary,
-);
-let spin_w = 24.0;
-let up_rect = egui::Rect::from_min_size(
-egui::pos2(rect.max.x - spin_w - 2.0, rect.min.y + 2.0),
-Vec2::new(spin_w, (height - 4.0) * 0.5),
-);
-let down_rect = egui::Rect::from_min_size(
-egui::pos2(rect.max.x - spin_w - 2.0, rect.center().y),
-Vec2::new(spin_w, (height - 4.0) * 0.5),
-);
-let base_id = ui.make_persistent_id(id_salt);
-let up_resp = ui.interact(up_rect, base_id.with("up"), egui::Sense::click());
-let down_resp = ui.interact(down_rect, base_id.with("down"), egui::Sense::click());
-if up_resp.hovered() {
-ui.painter()
-.rect_filled(up_rect, CornerRadius::same(3), palette.item_hover);
-}
-if down_resp.hovered() {
-ui.painter()
-.rect_filled(down_rect, CornerRadius::same(3), palette.item_hover);
-}
-draw_fluent_glyph(
-ui.painter(),
-up_rect.center(),
-"\u{E70E}",
-8.5,
-palette.text_secondary,
-);
-draw_fluent_glyph(
-ui.painter(),
-down_rect.center(),
-"\u{E70D}",
-8.5,
-palette.text_secondary,
-);
-let mut changed = false;
-if up_resp.clicked() {
-let next = (*value + step).clamp(min, max);
-if (next - *value).abs() > f32::EPSILON {
-*value = next;
-changed = true;
-}
-}
-if down_resp.clicked() {
-let next = (*value - step).clamp(min, max);
-if (next - *value).abs() > f32::EPSILON {
-*value = next;
-changed = true;
-}
-}
-changed
+        Color32::from_rgb(255, 255, 255)
+    };
+    let border_color = if is_dark {
+        Color32::from_rgba_unmultiplied(255, 255, 255, 16)
+    } else {
+        Color32::from_rgba_unmultiplied(0, 0, 0, 18)
+    };
+    ui.painter().rect(
+        rect,
+        CornerRadius::same(5),
+        bg,
+        Stroke::new(1.0, border_color),
+        egui::StrokeKind::Inside,
+    );
+    let bottom_line = if resp.hovered() {
+        palette.accent
+    } else if is_dark {
+        Color32::from_rgba_unmultiplied(255, 255, 255, 32)
+    } else {
+        Color32::from_rgba_unmultiplied(0, 0, 0, 42)
+    };
+    ui.painter().line_segment(
+        [
+            egui::pos2(rect.min.x + 5.0, rect.max.y - 0.5),
+            egui::pos2(rect.max.x - 5.0, rect.max.y - 0.5),
+        ],
+        Stroke::new(1.0, bottom_line),
+    );
+    ui.painter().text(
+        egui::pos2(rect.min.x + 10.0, rect.center().y),
+        egui::Align2::LEFT_CENTER,
+        format!("{:.0}{}", *value, suffix),
+        egui::FontId::proportional(13.0),
+        palette.text_primary,
+    );
+    let spin_w = 24.0;
+    let up_rect = egui::Rect::from_min_size(
+        egui::pos2(rect.max.x - spin_w - 2.0, rect.min.y + 2.0),
+        Vec2::new(spin_w, (height - 4.0) * 0.5),
+    );
+    let down_rect = egui::Rect::from_min_size(
+        egui::pos2(rect.max.x - spin_w - 2.0, rect.center().y),
+        Vec2::new(spin_w, (height - 4.0) * 0.5),
+    );
+    let base_id = ui.make_persistent_id(id_salt);
+    let up_resp = ui.interact(up_rect, base_id.with("up"), egui::Sense::click());
+    let down_resp = ui.interact(down_rect, base_id.with("down"), egui::Sense::click());
+    if up_resp.hovered() {
+        ui.painter()
+            .rect_filled(up_rect, CornerRadius::same(3), palette.item_hover);
+    }
+    if down_resp.hovered() {
+        ui.painter()
+            .rect_filled(down_rect, CornerRadius::same(3), palette.item_hover);
+    }
+    draw_fluent_glyph(
+        ui.painter(),
+        up_rect.center(),
+        "\u{E70E}",
+        8.5,
+        palette.text_secondary,
+    );
+    draw_fluent_glyph(
+        ui.painter(),
+        down_rect.center(),
+        "\u{E70D}",
+        8.5,
+        palette.text_secondary,
+    );
+    let mut changed = false;
+    if up_resp.clicked() {
+        let next = (*value + step).clamp(min, max);
+        if (next - *value).abs() > f32::EPSILON {
+            *value = next;
+            changed = true;
+        }
+    }
+    if down_resp.clicked() {
+        let next = (*value - step).clamp(min, max);
+        if (next - *value).abs() > f32::EPSILON {
+            *value = next;
+            changed = true;
+        }
+    }
+    changed
 }
 /// Нативный флажок WinUI 3 CheckBox
 fn winui_checkbox(
-ui: &mut egui::Ui,
-checked: &mut bool,
-label: &str,
-palette: &WinUiPalette,
+    ui: &mut egui::Ui,
+    checked: &mut bool,
+    label: &str,
+    palette: &WinUiPalette,
 ) -> bool {
-let is_dark = ui.ctx().style().visuals.dark_mode;
-let text_galley = ui.painter().layout_no_wrap(
-label.to_owned(),
-egui::FontId::proportional(13.0),
-palette.text_primary,
-);
-let box_size = 18.0;
-let total_w = box_size + 8.0 + text_galley.size().x;
-let (rect, resp) = ui.allocate_exact_size(Vec2::new(total_w, 24.0), egui::Sense::click());
-let box_rect = egui::Rect::from_center_size(
-egui::pos2(rect.min.x + box_size * 0.5, rect.center().y),
-Vec2::splat(box_size),
-);
-if *checked {
-ui.painter()
-.rect_filled(box_rect, CornerRadius::same(4), palette.accent);
-draw_fluent_glyph(
-ui.painter(),
-box_rect.center(),
-"\u{E73E}",
-11.0,
-palette.accent_text,
-);
-} else {
-let fill = if resp.hovered() {
-palette.item_hover
-} else if is_dark {
-Color32::from_rgba_unmultiplied(255, 255, 255, 8)
-} else {
-Color32::from_rgba_unmultiplied(0, 0, 0, 6)
-};
-let border = if resp.hovered() {
-palette.text_primary
-} else {
-palette.text_secondary
-};
-ui.painter().rect(
-box_rect,
-CornerRadius::same(4),
-fill,
-Stroke::new(1.2, border),
-egui::StrokeKind::Inside,
-);
-}
-ui.painter().galley(
-egui::pos2(
-box_rect.max.x + 8.0,
-rect.center().y - text_galley.size().y * 0.5,
-),
-text_galley,
-palette.text_primary,
-);
-if resp.clicked() {
-*checked = !*checked;
-return true;
-}
-false
+    let is_dark = ui.ctx().style().visuals.dark_mode;
+    let text_galley = ui.painter().layout_no_wrap(
+        label.to_owned(),
+        egui::FontId::proportional(13.0),
+        palette.text_primary,
+    );
+    let box_size = 18.0;
+    let total_w = box_size + 8.0 + text_galley.size().x;
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(total_w, 24.0), egui::Sense::click());
+    let box_rect = egui::Rect::from_center_size(
+        egui::pos2(rect.min.x + box_size * 0.5, rect.center().y),
+        Vec2::splat(box_size),
+    );
+    if *checked {
+        ui.painter()
+            .rect_filled(box_rect, CornerRadius::same(4), palette.accent);
+        draw_fluent_glyph(
+            ui.painter(),
+            box_rect.center(),
+            "\u{E73E}",
+            11.0,
+            palette.accent_text,
+        );
+    } else {
+        let fill = if resp.hovered() {
+            palette.item_hover
+        } else if is_dark {
+            Color32::from_rgba_unmultiplied(255, 255, 255, 8)
+        } else {
+            Color32::from_rgba_unmultiplied(0, 0, 0, 6)
+        };
+        let border = if resp.hovered() {
+            palette.text_primary
+        } else {
+            palette.text_secondary
+        };
+        ui.painter().rect(
+            box_rect,
+            CornerRadius::same(4),
+            fill,
+            Stroke::new(1.2, border),
+            egui::StrokeKind::Inside,
+        );
+    }
+    ui.painter().galley(
+        egui::pos2(
+            box_rect.max.x + 8.0,
+            rect.center().y - text_galley.size().y * 0.5,
+        ),
+        text_galley,
+        palette.text_primary,
+    );
+    if resp.clicked() {
+        *checked = !*checked;
+        return true;
+    }
+    false
 }
 fn register_fluent_icons_font(ctx: &egui::Context) {
-let paths = [
-r"C:\Windows\Fonts\SegoeIcons.ttf",
-r"C:\Windows\Fonts\segmdl2.ttf",
-];
-for path in paths {
-if let Ok(bytes) = std::fs::read(path) {
-let mut fonts = egui::FontDefinitions::default();
-fonts.font_data.insert(
-"fluent_icons".to_owned(),
-std::sync::Arc::new(egui::FontData::from_owned(bytes)),
-);
-fonts.families.insert(
-egui::FontFamily::Name("fluent".into()),
-vec!["fluent_icons".to_owned()],
-);
-ctx.set_fonts(fonts);
-break;
-}
-}
+    let paths = [
+        r"C:\Windows\Fonts\SegoeIcons.ttf",
+        r"C:\Windows\Fonts\segmdl2.ttf",
+    ];
+    for path in paths {
+        if let Ok(bytes) = std::fs::read(path) {
+            let mut fonts = egui::FontDefinitions::default();
+            fonts.font_data.insert(
+                "fluent_icons".to_owned(),
+                std::sync::Arc::new(egui::FontData::from_owned(bytes)),
+            );
+            fonts.families.insert(
+                egui::FontFamily::Name("fluent".into()),
+                vec!["fluent_icons".to_owned()],
+            );
+            ctx.set_fonts(fonts);
+            break;
+        }
+    }
 }
 fn draw_fluent_glyph(
-painter: &egui::Painter,
-center: egui::Pos2,
-glyph: &str,
-size: f32,
-color: Color32,
+    painter: &egui::Painter,
+    center: egui::Pos2,
+    glyph: &str,
+    size: f32,
+    color: Color32,
 ) {
-painter.text(
-center,
-egui::Align2::CENTER_CENTER,
-glyph,
-egui::FontId::new(size, egui::FontFamily::Name("fluent".into())),
-color,
-);
+    painter.text(
+        center,
+        egui::Align2::CENTER_CENTER,
+        glyph,
+        egui::FontId::new(size, egui::FontFamily::Name("fluent".into())),
+        color,
+    );
 }
 fn paint_winui_gear(painter: &egui::Painter, center: egui::Pos2, _radius: f32, color: Color32) {
-draw_fluent_glyph(painter, center, "\u{E713}", 15.0, color);
+    draw_fluent_glyph(painter, center, "\u{E713}", 15.0, color);
 }
 fn paint_palette_icon(painter: &egui::Painter, center: egui::Pos2, color: Color32) {
-draw_fluent_glyph(painter, center, "\u{E790}", 18.0, color);
+    draw_fluent_glyph(painter, center, "\u{E790}", 18.0, color);
 }
 fn paint_dock_icon(painter: &egui::Painter, center: egui::Pos2, color: Color32) {
-draw_fluent_glyph(painter, center, "\u{E90E}", 18.0, color);
+    draw_fluent_glyph(painter, center, "\u{E90E}", 18.0, color);
 }
 fn paint_chevron(painter: &egui::Painter, center: egui::Pos2, expanded: bool, color: Color32) {
-let glyph = if expanded { "\u{E70E}" } else { "\u{E70D}" };
-draw_fluent_glyph(painter, center, glyph, 12.0, color);
+    let glyph = if expanded { "\u{E70E}" } else { "\u{E70D}" };
+    draw_fluent_glyph(painter, center, glyph, 12.0, color);
 }
 /// Позволяет менять размер безрамочного окна захватом курсора за любой край или угол
 fn handle_frameless_window_resize(ctx: &egui::Context) {
-use egui::viewport::{ResizeDirection, ViewportCommand};
-let is_maximized = get_settings_hwnd()
-.map(|h| unsafe { IsZoomed(windows::Win32::Foundation::HWND(h as *mut _)).as_bool() })
-.unwrap_or(false);
-if is_maximized {
-return;
-}
-let Some(pos) = ctx.input(|i| i.pointer.hover_pos()) else {
-return;
-};
-let rect = ctx.screen_rect();
-let border = 6.0;
-let left = pos.x <= rect.min.x + border;
-let right = pos.x >= rect.max.x - border;
-let top = pos.y <= rect.min.y + border;
-let bottom = pos.y >= rect.max.y - border;
-let dir = match (left, right, top, bottom) {
-(true, false, true, false) => Some(ResizeDirection::NorthWest),
-(false, true, true, false) => Some(ResizeDirection::NorthEast),
-(true, false, false, true) => Some(ResizeDirection::SouthWest),
-(false, true, false, true) => Some(ResizeDirection::SouthEast),
-(true, false, false, false) => Some(ResizeDirection::West),
-(false, true, false, false) => Some(ResizeDirection::East),
-(false, false, true, false) => Some(ResizeDirection::North),
-(false, false, false, true) => Some(ResizeDirection::South),
-_ => None,
-};
-if let Some(direction) = dir {
-let cursor = match direction {
-ResizeDirection::North | ResizeDirection::South => egui::CursorIcon::ResizeVertical,
-ResizeDirection::East | ResizeDirection::West => egui::CursorIcon::ResizeHorizontal,
-ResizeDirection::NorthWest | ResizeDirection::SouthEast => {
-egui::CursorIcon::ResizeNwSe
-}
-ResizeDirection::NorthEast | ResizeDirection::SouthWest => {
-egui::CursorIcon::ResizeNeSw
-}
-};
-ctx.set_cursor_icon(cursor);
-if ctx.input(|i| i.pointer.primary_pressed()) {
-ctx.send_viewport_cmd(ViewportCommand::BeginResize(direction));
-}
-}
+    use egui::viewport::{ResizeDirection, ViewportCommand};
+    let is_maximized = get_settings_hwnd()
+        .map(|h| unsafe { IsZoomed(windows::Win32::Foundation::HWND(h as *mut _)).as_bool() })
+        .unwrap_or(false);
+    if is_maximized {
+        return;
+    }
+    let Some(pos) = ctx.input(|i| i.pointer.hover_pos()) else {
+        return;
+    };
+    let rect = ctx.screen_rect();
+    let border = 6.0;
+    let left = pos.x <= rect.min.x + border;
+    let right = pos.x >= rect.max.x - border;
+    let top = pos.y <= rect.min.y + border;
+    let bottom = pos.y >= rect.max.y - border;
+    let dir = match (left, right, top, bottom) {
+        (true, false, true, false) => Some(ResizeDirection::NorthWest),
+        (false, true, true, false) => Some(ResizeDirection::NorthEast),
+        (true, false, false, true) => Some(ResizeDirection::SouthWest),
+        (false, true, false, true) => Some(ResizeDirection::SouthEast),
+        (true, false, false, false) => Some(ResizeDirection::West),
+        (false, true, false, false) => Some(ResizeDirection::East),
+        (false, false, true, false) => Some(ResizeDirection::North),
+        (false, false, false, true) => Some(ResizeDirection::South),
+        _ => None,
+    };
+    if let Some(direction) = dir {
+        let cursor = match direction {
+            ResizeDirection::North | ResizeDirection::South => egui::CursorIcon::ResizeVertical,
+            ResizeDirection::East | ResizeDirection::West => egui::CursorIcon::ResizeHorizontal,
+            ResizeDirection::NorthWest | ResizeDirection::SouthEast => egui::CursorIcon::ResizeNwSe,
+            ResizeDirection::NorthEast | ResizeDirection::SouthWest => egui::CursorIcon::ResizeNeSw,
+        };
+        ctx.set_cursor_icon(cursor);
+        if ctx.input(|i| i.pointer.primary_pressed()) {
+            ctx.send_viewport_cmd(ViewportCommand::BeginResize(direction));
+        }
+    }
 }
 fn get_settings_hwnd() -> Option<isize> {
-unsafe {
-let title: Vec<u16> = "Stack Icons — Менеджер стеков"
-.encode_utf16()
-.chain(std::iter::once(0))
-.collect();
-let hwnd = FindWindowW(PCWSTR::null(), PCWSTR(title.as_ptr())).ok()?;
-if hwnd.is_invalid() {
-None
-} else {
-Some(hwnd.0 as isize)
-}
-}
+    unsafe {
+        let title: Vec<u16> = "Stack Icons — Менеджер стеков"
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
+        let hwnd = FindWindowW(PCWSTR::null(), PCWSTR(title.as_ptr())).ok()?;
+        if hwnd.is_invalid() {
+            None
+        } else {
+            Some(hwnd.0 as isize)
+        }
+    }
 }
 /// Принудительно устанавливает иконку из вшитого app.ico для панели задач Windows
 fn apply_exe_icon_to_taskbar() -> bool {
-let ico_bytes = include_bytes!("../assets/app.ico");
-unsafe {
-let title: Vec<u16> = "Stack Icons — Менеджер стеков"
-.encode_utf16()
-.chain(std::iter::once(0))
-.collect();
-let Ok(hwnd) = FindWindowW(PCWSTR::null(), PCWSTR(title.as_ptr())) else {
-return false;
-};
-if hwnd.is_invalid() {
-return false;
-}
-let offset_big = LookupIconIdFromDirectoryEx(
-ico_bytes.as_ptr(),
-true,
-48,
-48,
-LR_DEFAULTCOLOR,
-);
-if offset_big > 0 && (offset_big as usize) < ico_bytes.len() {
-let slice = &ico_bytes[offset_big as usize..];
-if let Ok(hicon_big) = CreateIconFromResourceEx(
-slice,
-true,
-0x00030000,
-48,
-48,
-LR_DEFAULTCOLOR,
-) {
-if !hicon_big.is_invalid() {
-SendMessageW(
-hwnd,
-WM_SETICON,
-WPARAM(ICON_BIG as usize),
-LPARAM(hicon_big.0 as isize),
-);
-}
-}
-}
-let offset_small = LookupIconIdFromDirectoryEx(
-ico_bytes.as_ptr(),
-true,
-16,
-16,
-LR_DEFAULTCOLOR,
-);
-if offset_small > 0 && (offset_small as usize) < ico_bytes.len() {
-let slice = &ico_bytes[offset_small as usize..];
-if let Ok(hicon_small) = CreateIconFromResourceEx(
-slice,
-true,
-0x00030000,
-16,
-16,
-LR_DEFAULTCOLOR,
-) {
-if !hicon_small.is_invalid() {
-SendMessageW(
-hwnd,
-WM_SETICON,
-WPARAM(ICON_SMALL as usize),
-LPARAM(hicon_small.0 as isize),
-);
-}
-}
-}
-true
-}
+    let ico_bytes = include_bytes!("../assets/app.ico");
+    unsafe {
+        let title: Vec<u16> = "Stack Icons — Менеджер стеков"
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
+        let Ok(hwnd) = FindWindowW(PCWSTR::null(), PCWSTR(title.as_ptr())) else {
+            return false;
+        };
+        if hwnd.is_invalid() {
+            return false;
+        }
+        let offset_big =
+            LookupIconIdFromDirectoryEx(ico_bytes.as_ptr(), true, 48, 48, LR_DEFAULTCOLOR);
+        if offset_big > 0 && (offset_big as usize) < ico_bytes.len() {
+            let slice = &ico_bytes[offset_big as usize..];
+            if let Ok(hicon_big) =
+                CreateIconFromResourceEx(slice, true, 0x00030000, 48, 48, LR_DEFAULTCOLOR)
+            {
+                if !hicon_big.is_invalid() {
+                    SendMessageW(
+                        hwnd,
+                        WM_SETICON,
+                        WPARAM(ICON_BIG as usize),
+                        LPARAM(hicon_big.0 as isize),
+                    );
+                }
+            }
+        }
+        let offset_small =
+            LookupIconIdFromDirectoryEx(ico_bytes.as_ptr(), true, 16, 16, LR_DEFAULTCOLOR);
+        if offset_small > 0 && (offset_small as usize) < ico_bytes.len() {
+            let slice = &ico_bytes[offset_small as usize..];
+            if let Ok(hicon_small) =
+                CreateIconFromResourceEx(slice, true, 0x00030000, 16, 16, LR_DEFAULTCOLOR)
+            {
+                if !hicon_small.is_invalid() {
+                    SendMessageW(
+                        hwnd,
+                        WM_SETICON,
+                        WPARAM(ICON_SMALL as usize),
+                        LPARAM(hicon_small.0 as isize),
+                    );
+                }
+            }
+        }
+        true
+    }
 }
 /// Нативное текстовое поле WinUI 3 TextBox (высота 32 px + нижняя акцентная полоска при фокусе)
-fn winui_textbox(
-    ui: &mut egui::Ui,
-    text: &mut String,
-    width: f32,
-    palette: &WinUiPalette,
-) -> bool {
+fn winui_textbox(ui: &mut egui::Ui, text: &mut String, width: f32, palette: &WinUiPalette) -> bool {
     let is_dark = ui.ctx().style().visuals.dark_mode;
     let height = 32.0;
     let (rect, _) = ui.allocate_exact_size(Vec2::new(width, height), egui::Sense::hover());
@@ -2128,7 +2113,9 @@ fn winui_button(
         palette.text_primary
     };
 
-    let galley = ui.painter().layout_no_wrap(label.to_owned(), font, text_color);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), font, text_color);
     let glyph_w = if glyph.is_some() { 20.0 } else { 0.0 };
     let width = galley.size().x + glyph_w + 28.0;
     let height = 32.0;
@@ -2227,7 +2214,9 @@ fn winui_hyperlink_button(
     palette: &WinUiPalette,
 ) {
     let font = egui::FontId::proportional(font_size);
-    let galley = ui.painter().layout_no_wrap(label.to_owned(), font, palette.accent);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), font, palette.accent);
     let pad = Vec2::new(6.0, 2.0);
     let size = galley.size() + pad * 2.0;
 

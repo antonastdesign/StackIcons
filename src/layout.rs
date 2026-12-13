@@ -125,11 +125,12 @@ pub fn calculate_grid_layout(
         (cursor.y + anchor_gap, TailDirection::Top, 4.0 + tail_height)
     };
 
-
-    let panel_rect = Rect::from_min_size(Pos2::new(4.0, panel_top_local), Vec2::new(panel_w, panel_h));
+    let panel_rect =
+        Rect::from_min_size(Pos2::new(4.0, panel_top_local), Vec2::new(panel_w, panel_h));
 
     // Локальная X-координата кончика хвостика всегда указывает точно на курсор
-    let tail_tip_x = (cursor.x - clamped_left).clamp(panel_rect.min.x + 22.0, panel_rect.max.x - 22.0);
+    let tail_tip_x =
+        (cursor.x - clamped_left).clamp(panel_rect.min.x + 22.0, panel_rect.max.x - 22.0);
 
     GridLayout {
         window_pos: Pos2::new(clamped_left, window_top),

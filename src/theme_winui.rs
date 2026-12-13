@@ -2,8 +2,8 @@ use crate::config::ThemeSetting;
 use egui::{Color32, CornerRadius, Stroke, Visuals};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Dwm::{
-    DwmExtendFrameIntoClientArea, DwmSetWindowAttribute, DWMWA_SYSTEMBACKDROP_TYPE,
-    DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMSBT_MAINWINDOW,
+    DwmExtendFrameIntoClientArea, DwmSetWindowAttribute, DWMSBT_MAINWINDOW,
+    DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE,
     DWMWCP_ROUND,
 };
 use windows::Win32::UI::Controls::MARGINS;
@@ -32,7 +32,7 @@ pub struct WinUiPalette {
 
 impl WinUiPalette {
     pub fn from_dark_mode(is_dark: bool) -> Self {
-                if is_dark {
+        if is_dark {
             Self {
                 // Глубокий тёмный фон боковой панели (как под пунктом Motion)
                 nav_bg: Color32::from_rgba_unmultiplied(28, 32, 36, 0),
@@ -47,11 +47,11 @@ impl WinUiPalette {
                 item_hover: Color32::from_rgba_unmultiplied(46, 51, 56, 220),
                 // Активный выбранный пункт
                 item_selected: Color32::from_rgba_unmultiplied(52, 57, 63, 235),
-                flyout_bg: Color32::from_rgba_unmultiplied(40, 44, 49,  235),
+                flyout_bg: Color32::from_rgba_unmultiplied(40, 44, 49, 235),
                 flyout_border: Color32::from_rgba_unmultiplied(255, 255, 255, 0),
                 divider: Color32::from_rgba_unmultiplied(255, 255, 255, 10),
             }
-                      } else {
+        } else {
             Self {
                 // Более глубокий серо-голубой тон Mica для шапки и левого меню
                 nav_bg: Color32::from_rgba_unmultiplied(234, 238, 242, 225),
@@ -73,8 +73,6 @@ impl WinUiPalette {
                 divider: Color32::from_rgba_unmultiplied(0, 0, 0, 14),
             }
         }
-
-
     }
 }
 
@@ -214,11 +212,9 @@ pub fn apply_dock_acrylic(hwnd_raw: isize, is_dark: bool) {
             unsafe extern "system" fn(HWND, *mut WindowCompositionAttribData) -> i32;
 
         let user32_name: Vec<u16> = "user32.dll\0".encode_utf16().collect();
-        if let Ok(hmodule) =
-            windows::Win32::System::LibraryLoader::GetModuleHandleW(windows::core::PCWSTR(
-                user32_name.as_ptr(),
-            ))
-        {
+        if let Ok(hmodule) = windows::Win32::System::LibraryLoader::GetModuleHandleW(
+            windows::core::PCWSTR(user32_name.as_ptr()),
+        ) {
             if let Some(proc) = windows::Win32::System::LibraryLoader::GetProcAddress(
                 hmodule,
                 windows::core::s!("SetWindowCompositionAttribute"),
@@ -250,4 +246,3 @@ pub fn apply_dock_acrylic(hwnd_raw: isize, is_dark: bool) {
         }
     }
 }
-

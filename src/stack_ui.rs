@@ -12,13 +12,11 @@ use egui::{Color32, CornerRadius, Pos2, Rect, Sense, Stroke, Vec2};
 use std::process::Command;
 use std::time::Instant;
 
-
 #[derive(Clone)]
 enum ActiveLayout {
     Grid(GridLayout),
     Fan(FanLayout),
 }
-
 
 pub struct StackFlyoutApp {
     _config: AppConfig,
@@ -153,11 +151,8 @@ impl eframe::App for StackFlyoutApp {
             .frame(egui::Frame::NONE)
             .show(ctx, |ui| {
                 // Контекстное меню по правому клику
-                let bg_resp = ui.interact(
-                    ui.max_rect(),
-                    ui.id().with("stack_bg_ctx"),
-                    Sense::click(),
-                );
+                let bg_resp =
+                    ui.interact(ui.max_rect(), ui.id().with("stack_bg_ctx"), Sense::click());
                 bg_resp.context_menu(|ui| {
                     if ui.button("Настроить стеки").clicked() {
                         self.open_settings();
@@ -169,7 +164,7 @@ impl eframe::App for StackFlyoutApp {
                     return;
                 };
 
-                                match layout {
+                match layout {
                     ActiveLayout::Grid(grid) => {
                         self.render_grid(ui, ctx, &grid, &palette, ease_out);
                         ctx.send_viewport_cmd(egui::ViewportCommand::MousePassthrough(false));
@@ -272,7 +267,7 @@ impl StackFlyoutApp {
                                 );
                             }
 
-                                                       // Подпись под иконкой строго в 2 строки с многоточием (…)
+                            // Подпись под иконкой строго в 2 строки с многоточием (…)
                             let text_rect = Rect::from_min_max(
                                 Pos2::new(cell_rect.min.x + 4.0, cell_rect.min.y + 56.0),
                                 Pos2::new(cell_rect.max.x - 4.0, cell_rect.max.y - 3.0),
@@ -299,17 +294,17 @@ impl StackFlyoutApp {
                                 palette.text_primary,
                             );
 
-if resp.clicked() {
-launch_item(&item.path);
-ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-}
-resp.on_hover_text(&item.name);
-}
-});
-ui.add_space(4.0);
-}
-});
-}
+                            if resp.clicked() {
+                                launch_item(&item.path);
+                                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                            }
+                            resp.on_hover_text(&item.name);
+                        }
+                    });
+                    ui.add_space(4.0);
+                }
+            });
+    }
     fn render_fan(
         &mut self,
         ui: &mut egui::Ui,
@@ -319,74 +314,73 @@ ui.add_space(4.0);
         ease: f32,
         interactive_rects: &mut Vec<Rect>,
     ) {
+        let items_snapshot = self.filtered_items.clone();
+        for (i, item) in items_snapshot.iter().enumerate() {
+            let Some(&target_pos) = fan.item_targets.get(i) else {
+                break;
+            };
+            let current_pos = Pos2::new(
+                egui::lerp(fan.origin_local.x..=target_pos.x, ease),
+                egui::lerp(fan.origin_local.y..=target_pos.y, ease),
+            );
+            let icon_rect = Rect::from_center_size(current_pos, Vec2::splat(48.0));
+            let resp = ui.allocate_rect(icon_rect, Sense::click());
+            let hovered = resp.hovered();
+            let draw_icon_rect = if hovered {
+                Rect::from_center_size(current_pos, Vec2::splat(54.0))
+            } else {
+                icon_rect
+            };
+            if let Some(tex) = self.icon_cache.get_or_load_file_icon(ctx, &item.path) {
+                ui.painter().image(
+                    tex.id(),
+                    draw_icon_rect,
+                    Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                    Color32::WHITE,
+                );
+            }
+            // Подпись в компактной скруглённой плашке WinUI 3
+            let galley = ui.painter().layout_no_wrap(
+                item.name.clone(),
+                egui::FontId::proportional(12.5),
+                palette.text_primary,
+            );
+            let pill_size = galley.size() + Vec2::new(16.0, 8.0);
+            let pill_center_x = if fan.bend_left {
+                current_pos.x - 32.0 - pill_size.x * 0.5
+            } else {
+                current_pos.x + 32.0 + pill_size.x * 0.5
+            };
+            let pill_rect =
+                Rect::from_center_size(Pos2::new(pill_center_x, current_pos.y), pill_size);
+            interactive_rects.push(icon_rect);
+            interactive_rects.push(pill_rect);
 
-let items_snapshot = self.filtered_items.clone();
-for (i, item) in items_snapshot.iter().enumerate() {
-let Some(&target_pos) = fan.item_targets.get(i) else {
-break;
-};
-let current_pos = Pos2::new(
-egui::lerp(fan.origin_local.x..=target_pos.x, ease),
-egui::lerp(fan.origin_local.y..=target_pos.y, ease),
-);
-let icon_rect = Rect::from_center_size(current_pos, Vec2::splat(48.0));
-let resp = ui.allocate_rect(icon_rect, Sense::click());
-let hovered = resp.hovered();
-let draw_icon_rect = if hovered {
-Rect::from_center_size(current_pos, Vec2::splat(54.0))
-} else {
-icon_rect
-};
-if let Some(tex) = self.icon_cache.get_or_load_file_icon(ctx, &item.path) {
-ui.painter().image(
-tex.id(),
-draw_icon_rect,
-Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
-Color32::WHITE,
-);
-}
-// Подпись в компактной скруглённой плашке WinUI 3
-let galley = ui.painter().layout_no_wrap(
-item.name.clone(),
-egui::FontId::proportional(12.5),
-palette.text_primary,
-);
-let pill_size = galley.size() + Vec2::new(16.0, 8.0);
-let pill_center_x = if fan.bend_left {
-current_pos.x - 32.0 - pill_size.x * 0.5
-} else {
-current_pos.x + 32.0 + pill_size.x * 0.5
-};
-let pill_rect =
-Rect::from_center_size(Pos2::new(pill_center_x, current_pos.y), pill_size);
-interactive_rects.push(icon_rect);
-interactive_rects.push(pill_rect);
-
-let pill_resp = ui.allocate_rect(pill_rect, Sense::click());
-let is_active = hovered || pill_resp.hovered();
-let border = if is_active {
-Stroke::new(1.2, palette.accent)
-} else {
-Stroke::new(1.0, palette.flyout_border)
-};
-ui.painter().rect(
-pill_rect,
-CornerRadius::same(6),
-palette.flyout_bg,
-border,
-egui::StrokeKind::Inside,
-);
-ui.painter().galley(
-pill_rect.min + Vec2::new(8.0, 4.0),
-galley,
-palette.text_primary,
-);
-if resp.clicked() || pill_resp.clicked() {
-launch_item(&item.path);
-ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-}
-}
-}
+            let pill_resp = ui.allocate_rect(pill_rect, Sense::click());
+            let is_active = hovered || pill_resp.hovered();
+            let border = if is_active {
+                Stroke::new(1.2, palette.accent)
+            } else {
+                Stroke::new(1.0, palette.flyout_border)
+            };
+            ui.painter().rect(
+                pill_rect,
+                CornerRadius::same(6),
+                palette.flyout_bg,
+                border,
+                egui::StrokeKind::Inside,
+            );
+            ui.painter().galley(
+                pill_rect.min + Vec2::new(8.0, 4.0),
+                galley,
+                palette.text_primary,
+            );
+            if resp.clicked() || pill_resp.clicked() {
+                launch_item(&item.path);
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        }
+    }
 }
 /// Рисует единый полигон скруглённого прямоугольника и треугольного указателя («хвостика»)
 fn paint_flyout_with_tail(
@@ -415,7 +409,12 @@ fn paint_flyout_with_tail(
 
     let pi = std::f32::consts::PI;
 
-    add_arc(&mut pts, Pos2::new(rect.min.x + r, rect.min.y + r), pi, 1.5 * pi);
+    add_arc(
+        &mut pts,
+        Pos2::new(rect.min.x + r, rect.min.y + r),
+        pi,
+        1.5 * pi,
+    );
 
     if tail_dir == TailDirection::Top {
         pts.push(Pos2::new(tip_x - tail_half_w, rect.min.y));
@@ -423,8 +422,18 @@ fn paint_flyout_with_tail(
         pts.push(Pos2::new(tip_x + tail_half_w, rect.min.y));
     }
 
-    add_arc(&mut pts, Pos2::new(rect.max.x - r, rect.min.y + r), 1.5 * pi, 2.0 * pi);
-    add_arc(&mut pts, Pos2::new(rect.max.x - r, rect.max.y - r), 0.0, 0.5 * pi);
+    add_arc(
+        &mut pts,
+        Pos2::new(rect.max.x - r, rect.min.y + r),
+        1.5 * pi,
+        2.0 * pi,
+    );
+    add_arc(
+        &mut pts,
+        Pos2::new(rect.max.x - r, rect.max.y - r),
+        0.0,
+        0.5 * pi,
+    );
 
     if tail_dir == TailDirection::Bottom {
         pts.push(Pos2::new(tip_x + tail_half_w, rect.max.y));
@@ -432,7 +441,12 @@ fn paint_flyout_with_tail(
         pts.push(Pos2::new(tip_x - tail_half_w, rect.max.y));
     }
 
-    add_arc(&mut pts, Pos2::new(rect.min.x + r, rect.max.y - r), 0.5 * pi, pi);
+    add_arc(
+        &mut pts,
+        Pos2::new(rect.min.x + r, rect.max.y - r),
+        0.5 * pi,
+        pi,
+    );
 
     painter.add(PathShape::convex_polygon(pts.clone(), fill, Stroke::NONE));
     painter.add(PathShape::closed_line(pts, stroke));
@@ -464,5 +478,3 @@ fn update_passthrough_by_cursor(
 
     ctx.send_viewport_cmd(egui::ViewportCommand::MousePassthrough(!over_item));
 }
-
-

@@ -17,8 +17,8 @@ use windows::Win32::System::Threading::{
     OpenProcess, PROCESS_VM_OPERATION, PROCESS_VM_READ, PROCESS_VM_WRITE,
 };
 use windows::Win32::UI::Controls::{
-    LVIF_TEXT, LVM_GETITEMCOUNT, LVM_GETITEMPOSITION, LVM_GETITEMTEXTW, LVM_SETITEMPOSITION,
-    LVITEMW,
+    LVIF_TEXT, LVITEMW, LVM_GETITEMCOUNT, LVM_GETITEMPOSITION, LVM_GETITEMTEXTW,
+    LVM_SETITEMPOSITION,
 };
 use windows::Win32::UI::Shell::{SHChangeNotify, SHCNE_ASSOCCHANGED, SHCNF_IDLIST};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -37,9 +37,16 @@ unsafe fn find_desktop_listview() -> Option<HWND> {
 
     let progman = FindWindowW(PCWSTR(progman_cls.as_ptr()), PCWSTR::null()).ok()?;
     if !progman.is_invalid() {
-        if let Ok(def_view) = FindWindowExW(progman, None, PCWSTR(defview_cls.as_ptr()), PCWSTR::null()) {
+        if let Ok(def_view) =
+            FindWindowExW(progman, None, PCWSTR(defview_cls.as_ptr()), PCWSTR::null())
+        {
             if !def_view.is_invalid() {
-                if let Ok(lv) = FindWindowExW(def_view, None, PCWSTR(listview_cls.as_ptr()), PCWSTR::null()) {
+                if let Ok(lv) = FindWindowExW(
+                    def_view,
+                    None,
+                    PCWSTR(listview_cls.as_ptr()),
+                    PCWSTR::null(),
+                ) {
                     if !lv.is_invalid() {
                         return Some(lv);
                     }
@@ -54,9 +61,16 @@ unsafe fn find_desktop_listview() -> Option<HWND> {
         unsafe {
             let defview_cls = wide_literal("SHELLDLL_DefView");
             let listview_cls = wide_literal("SysListView32");
-            if let Ok(def_view) = FindWindowExW(hwnd, None, PCWSTR(defview_cls.as_ptr()), PCWSTR::null()) {
+            if let Ok(def_view) =
+                FindWindowExW(hwnd, None, PCWSTR(defview_cls.as_ptr()), PCWSTR::null())
+            {
                 if !def_view.is_invalid() {
-                    if let Ok(lv) = FindWindowExW(def_view, None, PCWSTR(listview_cls.as_ptr()), PCWSTR::null()) {
+                    if let Ok(lv) = FindWindowExW(
+                        def_view,
+                        None,
+                        PCWSTR(listview_cls.as_ptr()),
+                        PCWSTR::null(),
+                    ) {
                         if !lv.is_invalid() {
                             *(lparam.0 as *mut HWND) = lv;
                             return BOOL(0);
@@ -105,13 +119,8 @@ pub fn read_all_desktop_icon_positions() -> HashMap<String, (i32, i32)> {
             Err(_) => return map,
         };
 
-        let remote_mem = VirtualAllocEx(
-            h_proc,
-            None,
-            4096,
-            MEM_COMMIT | MEM_RESERVE,
-            PAGE_READWRITE,
-        );
+        let remote_mem =
+            VirtualAllocEx(h_proc, None, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
 
         if remote_mem.is_null() {
             let _ = windows::Win32::Foundation::CloseHandle(h_proc);
@@ -216,13 +225,8 @@ pub fn restore_desktop_icon_positions(positions: &HashMap<String, (i32, i32)>) {
             Err(_) => return,
         };
 
-        let remote_mem = VirtualAllocEx(
-            h_proc,
-            None,
-            4096,
-            MEM_COMMIT | MEM_RESERVE,
-            PAGE_READWRITE,
-        );
+        let remote_mem =
+            VirtualAllocEx(h_proc, None, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
 
         if remote_mem.is_null() {
             let _ = windows::Win32::Foundation::CloseHandle(h_proc);
@@ -301,50 +305,50 @@ pub fn move_stacks_to_dock(config: &mut AppConfig) -> Result<()> {
         if let Ok(desktop_lnk) = shortcut_path_on_desktop(stack) {
             let storage_lnk = shortcut_path_in_dock_storage(stack);
             if desktop_lnk.exists() {
-let _ = fs::rename(&desktop_lnk, &storage_lnk).or_else(|_| {
-fs::copy(&desktop_lnk, &storage_lnk)?;
-fs::remove_file(&desktop_lnk)
-});
-} else if !storage_lnk.exists() {
-let _ = create_or_update_shortcut(stack, &storage_lnk);
-}
-}
-}
-config.dock_mode = true;
-config.save()?;
-unsafe {
-SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None);
-}
-Ok(())
+                let _ = fs::rename(&desktop_lnk, &storage_lnk).or_else(|_| {
+                    fs::copy(&desktop_lnk, &storage_lnk)?;
+                    fs::remove_file(&desktop_lnk)
+                });
+            } else if !storage_lnk.exists() {
+                let _ = create_or_update_shortcut(stack, &storage_lnk);
+            }
+        }
+    }
+    config.dock_mode = true;
+    config.save()?;
+    unsafe {
+        SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None);
+    }
+    Ok(())
 }
 /// Возвращает ярлыки стеков обратно на рабочий стол и восстанавливает их прежние координаты
 pub fn restore_stacks_to_desktop(config: &mut AppConfig) -> Result<()> {
-let mut name_to_pos = HashMap::new();
-for stack in &config.stacks {
-let storage_lnk = shortcut_path_in_dock_storage(stack);
-if let Ok(desktop_lnk) = shortcut_path_on_desktop(stack) {
-if storage_lnk.exists() {
-let _ = fs::rename(&storage_lnk, &desktop_lnk).or_else(|_| {
-fs::copy(&storage_lnk, &desktop_lnk)?;
-fs::remove_file(&storage_lnk)
-});
-} else if !desktop_lnk.exists() {
-let _ = create_or_update_shortcut(stack, &desktop_lnk);
-}
-}
-if let Some(&pos) = config.desktop_positions.get(&stack.id) {
-name_to_pos.insert(sanitize_filename(&stack.name), pos);
-}
-}
-config.dock_mode = false;
-config.save()?;
-unsafe {
-SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None);
-}
-// Небольшая пауза, чтобы Explorer обновил элементы SysListView32, затем возврат координат
-std::thread::sleep(std::time::Duration::from_millis(250));
-restore_desktop_icon_positions(&name_to_pos);
-Ok(())
+    let mut name_to_pos = HashMap::new();
+    for stack in &config.stacks {
+        let storage_lnk = shortcut_path_in_dock_storage(stack);
+        if let Ok(desktop_lnk) = shortcut_path_on_desktop(stack) {
+            if storage_lnk.exists() {
+                let _ = fs::rename(&storage_lnk, &desktop_lnk).or_else(|_| {
+                    fs::copy(&storage_lnk, &desktop_lnk)?;
+                    fs::remove_file(&storage_lnk)
+                });
+            } else if !desktop_lnk.exists() {
+                let _ = create_or_update_shortcut(stack, &desktop_lnk);
+            }
+        }
+        if let Some(&pos) = config.desktop_positions.get(&stack.id) {
+            name_to_pos.insert(sanitize_filename(&stack.name), pos);
+        }
+    }
+    config.dock_mode = false;
+    config.save()?;
+    unsafe {
+        SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None);
+    }
+    // Небольшая пауза, чтобы Explorer обновил элементы SysListView32, затем возврат координат
+    std::thread::sleep(std::time::Duration::from_millis(250));
+    restore_desktop_icon_positions(&name_to_pos);
+    Ok(())
 }
 /// Скрывает или показывает стандартный значок «Корзина» на рабочем столе Windows
 pub fn set_desktop_recycle_bin_hidden(hide: bool) -> anyhow::Result<()> {
@@ -373,4 +377,3 @@ pub fn set_desktop_recycle_bin_hidden(hide: bool) -> anyhow::Result<()> {
     }
     Ok(())
 }
-

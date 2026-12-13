@@ -38,6 +38,14 @@ fn parse_launch_mode() -> LaunchMode {
             "--dock" => {
                 return LaunchMode::Dock;
             }
+            "--autostart-check" => {
+                let config = crate::config::AppConfig::load();
+                return if config.dock_mode {
+                    LaunchMode::Dock
+                } else {
+                    LaunchMode::Settings
+                };
+            }
             _ => {}
         }
         i += 1;

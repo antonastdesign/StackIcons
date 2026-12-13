@@ -1,0 +1,18 @@
+CONTRAT DE LICENCE UTILISATEUR FINAL (CLUF)
+Logiciel : Stack Icons
+Copyright (c) 2026 Anton Astafurov. Tous droits réservés.
+
+Veuillez lire attentivement ce contrat avant d'installer le logiciel. En installant ou en utilisant « Stack Icons », vous acceptez d'être lié par les termes du présent contrat.
+
+1. OCTROI DE LICENCE
+Le titulaire des droits d'auteur vous accorde une licence gratuite et non exclusive pour installer et utiliser la version originale et non modifiée de « Stack Icons » sur un nombre illimité d'ordinateurs à des fins personnelles et non commerciales.
+
+2. RESTRICTIONS
+Il vous est INTERDIT de :
+- Modifier, faire de l'ingénierie inverse, décompiler ou désassembler le logiciel.
+- Créer des œuvres dérivées ou des versions modifiées basées sur le logiciel sans l'autorisation écrite préalable du titulaire des droits d'auteur.
+- Vendre, louer, concéder en sous-licence ou distribuer commercialement le logiciel.
+- Supprimer ou modifier toute mention de droit d'auteur figurant dans le logiciel.
+
+3. EXCLUSION DE GARANTIE
+Le logiciel est fourni « EN L'ÉTAT » (AS IS), sans garantie d'aucune sorte, expresse ou implicite. En aucun cas le titulaire des droits d'auteur ne pourra être tenu responsable des dommages directs, indirects, accessoires ou consécutifs, ni de toute perte de données résultant de l'utilisation ou de l'impossibilité d'utiliser le logiciel.

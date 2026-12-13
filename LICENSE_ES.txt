@@ -1,0 +1,18 @@
+CONTRATO DE LICENCIA DE USUARIO FINAL (EULA)
+Software: Stack Icons
+Copyright (c) 2026 Anton Astafurov. Todos los derechos reservados.
+
+Lea atentamente este acuerdo antes de instalar el software. Al instalar o utilizar "Stack Icons", usted acepta quedar vinculado por los términos de este Acuerdo.
+
+1. CONCESIÓN DE LICENCIA
+El Titular de los Derechos de Autor le otorga una licencia gratuita y no exclusiva para instalar y utilizar la versión original y sin modificar de "Stack Icons" en cualquier número de ordenadores para fines personales y no comerciales.
+
+2. RESTRICCIONES
+Usted NO puede:
+- Modificar, realizar ingeniería inversa, descompilar o desensamblar el software.
+- Crear trabajos derivados o versiones modificadas basadas en el software sin el permiso previo por escrito del Titular de los Derechos de Autor.
+- Vender, alquilar, arrendar, sublicenciar o distribuir comercialmente el software.
+- Eliminar o alterar cualquier aviso de derechos de autor dentro del software.
+
+3. EXENCIÓN DE GARANTÍA
+El software se proporciona "TAL CUAL" (AS IS), sin garantía de ningún tipo, expresa o implícita. En ningún caso el Titular de los Derechos de Autor será responsable de ningún daño directo, indirecto, incidental o consecuente, ni de la pérdida de datos que surja del uso o la imposibilidad de uso del software.

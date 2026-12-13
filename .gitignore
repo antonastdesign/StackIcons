@@ -1,17 +1,28 @@
-# Сборочный кэш и скомпилированные бинарники Rust (очень тяжёлые)
+# Сборочный кэш и скомпилированные бинарники Rust
 /target/
 /target_v2/
+*.pdb
 
-# Выходная папка Inno Setup
+# Скрипт сборки ресурсов и файлы Inno Setup
+build.rs
+/installer/
 /installer_output/
+installer.iss
+installer.~iss
+installer.is
+installer.~is
+*.~iss
+*.~is
 
-# Папка TEST
+# Локальные конфигурации, данные и тестовые папки
 /TEST/
-
-# Локальные временные файлы и конфиги
 stacks.json
 /dock_storage/
-*.pdb
-build.rs
-installer.iss
-installer.~is
+portable.txt
+
+# Системные файлы Windows и настройки IDE
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/

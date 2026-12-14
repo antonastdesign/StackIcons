@@ -676,23 +676,6 @@ impl SettingsApp {
              .color(palette.text_secondary),
      );
      ui.add_space(16.0);
- 
-    /// Стартовый экран-инструкция, когда не создано ни одного стека
-    fn render_welcome_guide_page(&mut self, ui: &mut egui::Ui, palette: &WinUiPalette, t: &Strings) {
-        ui.label(
-            RichText::new(t.welcome_title)
-                .size(24.0)
-                .strong()
-                .color(palette.text_primary),
-        );
-        ui.add_space(2.0);
-        ui.label(
-            RichText::new(t.welcome_subtitle)
-                .size(13.0)
-                .color(palette.text_secondary),
-        );
-        ui.add_space(16.0);
-
         winui_card(ui, palette, |ui| {
             ui.spacing_mut().item_spacing.y = 10.0;
             for (i, text) in t.welcome_steps.iter().enumerate() {
@@ -749,7 +732,6 @@ impl SettingsApp {
                 self.status_message = Some((t.stack_created_status.into(), false));
             }
         }
-    }
     
  }
     /// Страница «Настройки» в стиле WinUI 3 Gallery (SettingsCard + SettingsExpander)
@@ -1199,13 +1181,13 @@ ui.horizontal(|ui| {
 ui.spacing_mut().item_spacing.x = 2.0;
  winui_hyperlink_button(
         ui,
-        t.about_author_role,
+        t.about_author_name,
         "https://vk.ru/marfalbert/",
         12.5,
         palette,
     );
     ui.label(
-        RichText::new("— доработка, дизайн и тестирование")
+        RichText::new(t.about_author_role)
             .size(12.5)
             .color(palette.text_primary),
     );
@@ -1256,7 +1238,7 @@ ui.horizontal(|ui| {
     );
     winui_hyperlink_button(
         ui,
-        "ВКонтакте",
+        t.about_vk_name,
         "https://vk.ru/stackicons/",
         12.0,
         palette,

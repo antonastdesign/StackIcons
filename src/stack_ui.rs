@@ -1,5 +1,5 @@
-use crate::i18n::{resolve_lang, tr};
 use crate::config::{AppConfig, DisplayMode, StackProfile};
+use crate::i18n::{resolve_lang, tr};
 use crate::icons::IconCache;
 use crate::layout::{
     calculate_fan_layout, calculate_grid_layout, get_cursor_and_work_area, resolve_effective_mode,
@@ -210,7 +210,7 @@ impl StackFlyoutApp {
         let mut child_ui = ui.new_child(egui::UiBuilder::new().max_rect(inner_rect));
 
         if !self.search_query.is_empty() {
-                        child_ui.label(
+            child_ui.label(
                 egui::RichText::new(format!("{} {}", t.search_prefix, self.search_query))
                     .size(12.0)
                     .color(palette.accent),

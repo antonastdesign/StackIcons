@@ -43,7 +43,6 @@ impl Default for AppLanguage {
     }
 }
 
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DockPosition {
     Bottom,
@@ -114,7 +113,8 @@ pub struct AppConfig {
     pub stacks: Vec<StackProfile>,
     #[serde(default)]
     pub desktop_positions: HashMap<String, (i32, i32)>,
-    #[serde(default)] pub language: AppLanguage,
+    #[serde(default)]
+    pub language: AppLanguage,
 }
 
 fn default_dock_margin() -> f32 {

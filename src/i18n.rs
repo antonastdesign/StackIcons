@@ -50,7 +50,6 @@ fn detect_system_lang() -> Lang {
     Lang::En
 }
 
-
 pub struct Strings {
     // Навигация и общие элементы
     pub my_stacks: &'static str,
@@ -99,7 +98,6 @@ pub struct Strings {
     pub dock_recycle_bin: &'static str,
     pub stacks_moved_to_dock: &'static str,
     pub stacks_restored_to_desktop: &'static str,
-
 
     // О программе
     pub about_section: &'static str,

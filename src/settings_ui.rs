@@ -399,10 +399,7 @@ impl eframe::App for SettingsApp {
                         self.config.stacks.push(profile);
                         self.active_nav = NavSection::Stack(self.config.stacks.len() - 1);
                         self.save_quietly();
-                        self.status_message = Some((
-                            "Новый стек создан. Нажмите «Создать / обновить ярлык на рабочем столе»".into(),
-                            false,
-                        ));
+                        self.status_message = Some((t.stack_created_status.into(), false));
                     }
                 }
 
@@ -881,20 +878,18 @@ impl SettingsApp {
                                 if winui_toggle_switch(ui, &mut dock_enabled, palette) {
                                     if dock_enabled {
                                         match move_stacks_to_dock(&mut self.config) {
-                                            Ok(_) => {
-                                                self.launch_dock_process();
-                                                self.status_message = Some((
-                                                    "Стеки собраны в Док, координаты на столе сохранены".into(),
-                                                    false,
-                                                ));
+                                        Ok(_) => {
+                                            if self.config.dock_recycle_bin {
+                                                let _ = set_desktop_recycle_bin_hidden(true);
                                             }
-                                            Err(e) => {
-                                                self.status_message = Some((
-                                                    format!("Ошибка перевода в Док: {}", e),
-                                                    true,
-                                                ));
-                                            }
+                                            self.launch_dock_process();
+                                            self.status_message = Some((t.stacks_moved_to_dock.into(), false));
                                         }
+                                        Err(e) => {
+                                            self.config.dock_mode = false;
+                                            self.status_message = Some((e.to_string(), true));
+                                        }
+                                    }
                                     } else {
                                         if self.dock_autostart {
                                             let _ = set_dock_autostart(false);
@@ -905,20 +900,13 @@ impl SettingsApp {
                                             self.config.dock_recycle_bin = false;
                                         }
                                         match restore_stacks_to_desktop(&mut self.config) {
-                                            Ok(_) => {
-                                                self.status_message = Some((
-                                                    "Ярлыки возвращены на рабочий стол на прежние места".into(),
-                                                    false,
-                                                ));
-                                                if self.config.dock_recycle_bin { let _ = set_desktop_recycle_bin_hidden(true); }
-                                            }
-                                            Err(e) => {
-                                                self.status_message = Some((
-                                                    format!("Ошибка возврата на рабочий стол: {}", e),
-                                                    true,
-                                                ));
-                                            }
+                                        Ok(_) => {
+                                            self.status_message = Some((t.stacks_restored_to_desktop.into(), false));
                                         }
+                                        Err(e) => {
+                                            self.status_message = Some((e.to_string(), true));
+                                        }
+                                    }
                                     }
                                 }
 

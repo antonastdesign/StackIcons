@@ -97,6 +97,9 @@ pub struct Strings {
     pub dock_margin_label: &'static str,
     pub dock_autostart: &'static str,
     pub dock_recycle_bin: &'static str,
+    pub stacks_moved_to_dock: &'static str,
+    pub stacks_restored_to_desktop: &'static str,
+
 
     // О программе
     pub about_section: &'static str,
@@ -203,6 +206,9 @@ static STRINGS_RU: Strings = Strings {
     dock_margin_label: "Отступ от края:",
     dock_autostart: "Запускать Док автоматически при входе в Windows",
     dock_recycle_bin: "Переместить Корзину в Док",
+    stacks_moved_to_dock: "Стеки собраны в Док, координаты на столе сохранены",
+    stacks_restored_to_desktop: "Ярлыки стеков возвращены на рабочий стол",
+
 
     about_section: "О программе",
     about_copyright: "© 2026 Антон Астафуров. Все права защищены.",
@@ -299,6 +305,8 @@ pos_right: "Right",
 dock_margin_label: "Edge margin:",
 dock_autostart: "Start Dock automatically with Windows",
 dock_recycle_bin: "Move Recycle Bin to Dock",
+stacks_moved_to_dock: "Stacks moved to Dock, desktop positions saved",
+stacks_restored_to_desktop: "Stack shortcuts restored to desktop",
 about_section: "About",
 about_copyright: "© 2026 Anton Astafurov. All rights reserved.",
 about_desc: "Modern desktop stack manager and Dock bar for Windows.",

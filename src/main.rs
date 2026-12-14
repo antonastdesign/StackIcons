@@ -3,6 +3,7 @@
 
 mod autostart;
 mod config;
+mod i18n;
 mod desktop_icons;
 mod dock_ui;
 mod icons;

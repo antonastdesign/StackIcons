@@ -31,6 +31,20 @@ impl Default for ThemeSetting {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AppLanguage {
+    System,
+    Russian,
+    English,
+}
+
+impl Default for AppLanguage {
+    fn default() -> Self {
+        Self::System
+    }
+}
+
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DockPosition {
     Bottom,
     Top,
@@ -100,6 +114,7 @@ pub struct AppConfig {
     pub stacks: Vec<StackProfile>,
     #[serde(default)]
     pub desktop_positions: HashMap<String, (i32, i32)>,
+    #[serde(default)] pub language: AppLanguage,
 }
 
 fn default_dock_margin() -> f32 {
@@ -116,6 +131,7 @@ impl Default for AppConfig {
             desktop_positions: HashMap::new(),
             dock_margin: 58.0,
             dock_recycle_bin: false,
+            language: AppLanguage::System,
         }
     }
 }

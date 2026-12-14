@@ -1,3 +1,5 @@
+use crate::config::{AppConfig, AppLanguage, DisplayMode, DockPosition, StackProfile, ThemeSetting};
+use crate::i18n::{resolve_lang, tr, Strings};
 use crate::autostart::{ensure_user_icons_dir, is_dock_autostart_enabled, set_dock_autostart};
 use crate::config::{AppConfig, DisplayMode, DockPosition, StackProfile, ThemeSetting};
 use crate::desktop_icons::{
@@ -147,6 +149,7 @@ impl eframe::App for SettingsApp {
         }
 
         let palette = WinUiPalette::from_dark_mode(is_dark);
+        let t = tr(resolve_lang(self.config.language));
         let exe_path = std::env::current_exe().unwrap_or_default();
 
         // Бесшовная верхняя шапка окна в стиле WinUI 3
@@ -322,7 +325,7 @@ impl eframe::App for SettingsApp {
                 ui.horizontal(|ui| {
                     ui.add_space(6.0);
                     ui.label(
-                        RichText::new("Мои стеки")
+                        RichText::new(t.my_stacks)
                             .size(12.0)
                             .strong()
                             .color(palette.text_secondary),
@@ -356,7 +359,7 @@ impl eframe::App for SettingsApp {
 
                 // Нативный глиф плюса (\u{E710}) + текст по центру кнопки
                 let text_galley = ui.painter().layout_no_wrap(
-                    "Создать новый стек".to_owned(),
+                    t.create_new_stack.to_owned(),
                     egui::FontId::proportional(13.0),
                     palette.accent_text,
                 );
@@ -380,13 +383,13 @@ impl eframe::App for SettingsApp {
 
                 if add_resp.clicked() {
                     if let Some(folder) = rfd::FileDialog::new()
-                        .set_title("Выберите папку для нового стека")
+                        .set_title(t.select_folder_dialog)
                         .pick_folder()
                     {
                         let name = folder
                             .file_name()
                             .and_then(|n| n.to_str())
-                            .unwrap_or("Новый стек")
+                            .unwrap_or(t.new_stack_default_name)
                             .to_string();
                         let ts = SystemTime::now()
                             .duration_since(UNIX_EPOCH)
@@ -421,7 +424,7 @@ impl eframe::App for SettingsApp {
                             ui.add_space(16.0);
                             ui.vertical_centered(|ui| {
                                 ui.label(
-                                    RichText::new("Пока нет ни одного стека")
+                                    RichText::new(t.no_stacks_yet)
                                         .size(12.0)
                                         .color(palette.text_secondary),
                                 );
@@ -544,7 +547,7 @@ self.status_message = None;
 }
 }
 if del_hovered {
-resp.on_hover_text("Удалить стек");
+resp.on_hover_text(t.delete_stack);
 } else {
 resp.on_hover_text(folder_hint);
 }
@@ -601,7 +604,7 @@ palette.text_primary,
 ui.painter().text(
 egui::pos2(rect.min.x + 40.0, rect.center().y),
 egui::Align2::LEFT_CENTER,
-"Настройки",
+t.settings_title,
 egui::FontId::proportional(13.5),
 palette.text_primary,
 );
@@ -662,28 +665,21 @@ impl SettingsApp {
      /// Стартовый экран-инструкция, когда не создано ни одного стека (в духе Standalone Stack 2 + WinUI 3)
  fn render_welcome_guide_page(&mut self, ui: &mut egui::Ui, palette: &WinUiPalette) {
      ui.label(
-         RichText::new("Добро пожаловать в Stack Icons")
+         RichText::new(t.welcome_title)
              .size(24.0)
              .strong()
              .color(palette.text_primary),
      );
      ui.add_space(2.0);
      ui.label(
-         RichText::new("Чтобы создать свой первый стек на рабочем столе или в Доке:")
+         RichText::new(t.welcome_subtitle)
              .size(13.0)
              .color(palette.text_secondary),
      );
      ui.add_space(16.0);
 
              let steps = [
-            "Соберите ярлыки нужных программ, файлов или папок и рассортируйте их по категориям в отдельные папки.",
-            "Переместите эти папки в системную директорию программы: Документы\\Stack Icons\\Icons.",
-            "Нажмите «Создать новый стек» в левой панели (или кнопку ниже).",
-            "Выберите одну из созданных папок с ярлыками.",
-            "При необходимости измените название стека и назначьте ему иконку (её можно выбрать прямо из той же папки Icons).",
-            "Выберите режим раскрытия: Авто, Веер или Сетка.",
-            "Укажите количество колонок в сетке и порог автоматического перехода в сетку.",
-            "Нажмите «Создать / обновить ярлык на рабочем столе» — либо соберите все стеки в панель Дока в разделе «Настройки».",
+            for (i, text) in t.welcome_steps.iter().enumerate(),
         ];
 
 
@@ -722,15 +718,15 @@ impl SettingsApp {
      ui.add_space(16.0);
 
      // Дублирующая акцентная кнопка прямо под инструкцией для удобства первого запуска
-     if winui_button(ui, "Создать первый стек", Some("\u{E710}"), true, palette) {
+     if winui_button(ui, t.create_first_stack_btn, Some("\u{E710}"), true, palette) {
          if let Some(folder) = rfd::FileDialog::new()
-             .set_title("Выберите папку для нового стека")
+             .set_title(t.select_folder_dialog)
              .pick_folder()
          {
              let name = folder
                  .file_name()
                  .and_then(|n| n.to_str())
-                 .unwrap_or("Новый стек")
+                 .unwrap_or(t.new_stack_default_name)
                  .to_string();
              let ts = SystemTime::now()
                  .duration_since(UNIX_EPOCH)
@@ -742,7 +738,7 @@ impl SettingsApp {
              self.active_nav = NavSection::Stack(self.config.stacks.len() - 1);
              self.save_quietly();
              self.status_message = Some((
-                 "Новый стек создан. Нажмите «Создать / обновить ярлык на рабочем столе»".into(),
+                 t.stack_created_status.into(),
                  false,
              ));
          }
@@ -755,9 +751,10 @@ impl SettingsApp {
         ui: &mut egui::Ui,
         palette: &WinUiPalette,
         exe_path: &std::path::Path,
+        t: &Strings,
     ) {
         ui.label(
-            RichText::new("Настройки")
+            RichText::newt.settings
                 .size(26.0)
                 .strong()
                 .color(palette.text_primary),
@@ -768,12 +765,49 @@ impl SettingsApp {
             .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
             .show(ui, |ui| {
                 ui.label(
-                    RichText::new("Внешний вид и поведение")
+                    RichText::new(t.appearance_section)
                         .size(13.5)
                         .strong()
                         .color(palette.text_primary),
                 );
                 ui.add_space(8.0);
+
+                // Карточка: Язык интерфейса
+                winui_settings_card(
+                    ui,
+                    palette,
+
+                    |p, c, col| draw_fluent_glyph(p, c, "\u{E774}", 16.0, col),
+                    t.language_title,
+                    t.language_subtitle,
+
+                    |ui| {
+                        let current_label = match self.config.language {
+                            AppLanguage::System => t.lang_system,
+                            AppLanguage::Russian => t.lang_russian,
+                            AppLanguage::English => t.lang_english,
+                        };
+                        let options = [
+                            (AppLanguage::System, t.lang_system),
+                            (AppLanguage::Russian, t.lang_russian),
+                            (AppLanguage::English, t.lang_english),
+                        ];
+                        if winui_combobox(
+                            ui,
+                            "settings_lang_combo",
+                            &mut self.config.language,
+                            current_label,
+                            &options,
+                            165.0,
+                            palette,
+                        ) {
+                            self.save_quietly();
+                        }
+                    },
+                );
+
+                ui.add_space(6.0);
+
 
                 // Карточка 1: Тема приложения
                 winui_settings_card(
@@ -781,19 +815,19 @@ impl SettingsApp {
                     palette,
 
                     |painter, center, color| paint_palette_icon(painter, center, color),
-                    "Тема приложения",
-                    "Выберите тему оформления приложения",
+                    t.theme_title,
+                    t.theme_subtitle,
 
                     |ui| {
                         let theme_label = match self.config.theme {
-                            ThemeSetting::System => "Как в системе",
-                            ThemeSetting::Light => "Светлая",
-                            ThemeSetting::Dark => "Тёмная",
+                            ThemeSetting::System => t.theme_system,
+                            ThemeSetting::Light => t.theme_light,
+                            ThemeSetting::Dark => t.theme_dark,
                         };
                         let options = [
-                            (ThemeSetting::System, "Как в системе"),
-                            (ThemeSetting::Light, "Светлая"),
-                            (ThemeSetting::Dark, "Тёмная"),
+                            (ThemeSetting::System, t.theme_system),
+                            (ThemeSetting::Light, t.theme_light),
+                            (ThemeSetting::Dark, t.theme_dark),
                         ];
                         if winui_combobox(
                             ui,
@@ -899,9 +933,9 @@ impl SettingsApp {
                                 }
 
                                 let state_text = if self.config.dock_mode {
-                                    "Вкл."
+                                    t.on_label
                                 } else {
-                                    "Выкл."
+                                    t.off_label
                                 };
                                 ui.label(
                                     RichText::new(state_text)
@@ -937,21 +971,21 @@ impl SettingsApp {
                                     ui.set_min_height(32.0);
                                     ui.add_space(34.0);
                                     ui.label(
-                                        RichText::new("Расположение:")
+                                        RichText::new(t.dock_position_label)
                                             .size(12.5)
                                             .color(palette.text_secondary),
                                     );
                                     let pos_label = match self.config.dock_position {
-                                        DockPosition::Bottom => "Снизу",
-                                        DockPosition::Top => "Сверху",
-                                        DockPosition::Left => "Слева",
-                                        DockPosition::Right => "Справа",
+                                        DockPosition::Bottom => t.pos_bottom,
+                                        DockPosition::Top => t.pos_top,
+                                        DockPosition::Left => t.pos_left,
+                                        DockPosition::Right => t.pos_right,
                                     };
                                     let pos_options = [
-                                        (DockPosition::Bottom, "Снизу"),
-                                        (DockPosition::Top, "Сверху"),
-                                        (DockPosition::Left, "Слева"),
-                                        (DockPosition::Right, "Справа"),
+                                        (DockPosition::Bottom, t.pos_bottom),
+                                        (DockPosition::Top, t.pos_top),
+                                        (DockPosition::Left, t.pos_left),
+                                        (DockPosition::Right, t.pos_right),
                                     ];
                                     if winui_combobox(
                                         ui,
@@ -967,7 +1001,7 @@ impl SettingsApp {
 
                                     ui.add_space(20.0);
                                     ui.label(
-                                        RichText::new("Отступ от края:")
+                                        RichText::new(t.dock_margin_label)
                                             .size(12.5)
                                             .color(palette.text_secondary),
                                     );
@@ -993,7 +1027,7 @@ impl SettingsApp {
                                     if winui_checkbox(
                                         ui,
                                         &mut self.dock_autostart,
-                                        "Запускать Док автоматически при входе в Windows",
+                                        t.dock_autostart,
                                         palette,
                                     ) {
                                         if let Err(e) = set_dock_autostart(self.dock_autostart) {
@@ -1013,7 +1047,7 @@ impl SettingsApp {
                                     if winui_checkbox(
                                         ui,
                                         &mut self.config.dock_recycle_bin,
-                                        "Переместить Корзину в Док",
+                                        t.dock_recycle_bin,
                                         palette,
                                     ) {
                                         if let Err(e) =
@@ -1046,7 +1080,7 @@ ui.label(RichText::new(msg).size(12.5).color(color));
 ui.add_space(20.0);
 // Секция 2: О программе (SettingsExpander)
 ui.label(
-RichText::new("О программе")
+RichText::new(t.about_section)
 .size(13.5)
 .strong()
 .color(palette.text_primary),
@@ -1094,7 +1128,7 @@ RichText::new("Stack Icons")
 .color(palette.text_primary),
 );
 ui.label(
-RichText::new("© 2026 Антон Астафуров. Все права защищены.")
+RichText::new(t.about_copyright)
 .size(11.5)
 .color(palette.text_secondary),
 );
@@ -1141,13 +1175,13 @@ se: 6,
 ui.set_width((ui.available_width() - 8.0).max(100.0));
 ui.vertical(|ui| {
 ui.label(
-RichText::new("Современный менеджер иконок рабочего стола и док-панель на Windows.")
+RichText::new(t.about_desc)
 .size(12.5)
 .color(palette.text_secondary),
 );
 ui.add_space(10.0);
 ui.label(
-RichText::new("Авторы проекта:")
+RichText::new(t.about_authors)
 .size(12.5)
 .strong()
 .color(palette.text_primary),
@@ -1157,7 +1191,7 @@ ui.horizontal(|ui| {
 ui.spacing_mut().item_spacing.x = 2.0;
  winui_hyperlink_button(
         ui,
-        "Антон Астафуров",
+        t.about_author_role,
         "https://vk.ru/marfalbert/",
         12.5,
         palette,
@@ -1169,13 +1203,13 @@ ui.spacing_mut().item_spacing.x = 2.0;
     );
 });
 ui.label(
-RichText::new("ИИ-ассистент Google — архитектура и разработка на Rust")
+RichText::new(t.about_ai_role)
 .size(12.5)
 .color(palette.text_primary),
 );
 ui.add_space(8.0);
 ui.label(
-RichText::new("Вдохновлено оригинальной программой Standalone Stack 2")
+RichText::new(t.about_inspired)
 .size(11.5)
 .italics()
 .color(palette.text_secondary),
@@ -1184,14 +1218,14 @@ ui.add_space(10.0);
 ui.separator();
 ui.add_space(8.0);
 ui.label(
-RichText::new("Лицензия: Freeware (бесплатно для личного использования).")
+RichText::new(t.about_license)
 .size(12.0)
 .color(palette.text_secondary),
 );
 ui.horizontal(|ui| {
     ui.spacing_mut().item_spacing.x = 2.0;
     ui.label(
-        RichText::new("Исходный код программы доступен на")
+        RichText::new(t.about_source_prefix)
             .size(12.0)
             .color(palette.text_secondary),
     );
@@ -1208,7 +1242,7 @@ ui.add_space(6.0);
 ui.horizontal(|ui| {
     ui.spacing_mut().item_spacing.x = 2.0;
     ui.label(
-        RichText::new("Больше информации")
+        RichText::new(t.about_more_prefix)
             .size(12.0)
             .color(palette.text_secondary),
     );
@@ -1220,7 +1254,7 @@ ui.horizontal(|ui| {
         palette,
     );
     ui.label(
-        RichText::new("и")
+        RichText::new(t.about_and)
             .size(12.0)
             .color(palette.text_secondary),
     );
@@ -1249,7 +1283,7 @@ ui.horizontal(|ui| {
         let mut changed = false;
         let stack_title = self.config.stacks[idx].name.clone();
         ui.label(
-            RichText::new(format!("Настройка стека: «{}»", stack_title))
+            RichText::new(format!("{}: «{}»", t.stack_editor_title, stack_title))
                 .size(24.0)
                 .strong()
                 .color(palette.text_primary),
@@ -1262,7 +1296,7 @@ ui.horizontal(|ui| {
                 // Карточка 1: Название стека
                 winui_card(ui, palette, |ui| {
                     ui.label(
-                        RichText::new("Название стека")
+                        RichText::new(t.stack_name_label)
                             .size(13.5)
                             .color(palette.text_primary),
                     );
@@ -1278,7 +1312,7 @@ ui.horizontal(|ui| {
                 // Карточка 2: Целевая папка
                 winui_card(ui, palette, |ui| {
                     ui.label(
-                        RichText::new("Целевая папка с ярлыками")
+                        RichText::new(t.stack_folder_label)
                             .size(13.5)
                             .color(palette.text_primary),
                     );
@@ -1294,7 +1328,7 @@ ui.horizontal(|ui| {
                             changed = true;
                         }
                         ui.add_space(8.0);
-                        if winui_button(ui, "Обзор…", Some("\u{E838}"), false, palette) {
+                        if winui_button(ui, t.browse, Some("\u{E838}"), false, palette) {
                             if let Some(folder) = rfd::FileDialog::new().pick_folder() {
                                 self.config.stacks[idx].target_folder = folder;
                                 changed = true;
@@ -1312,13 +1346,13 @@ ui.horizontal(|ui| {
                         ui.allocate_ui(Vec2::new(left_w, 36.0), |ui| {
                             ui.vertical(|ui| {
                                 ui.label(
-                                    RichText::new("Режим раскрытия")
+                                    RichText::new(t.stack_mode_title)
                                         .size(13.5)
                                         .color(palette.text_primary),
                                 );
                                 ui.label(
                                     RichText::new(
-                                        "Выберите отображение элементов: веер, сетка или авто",
+                                        t.stack_mode_subtitle,
                                     )
                                     .size(11.5)
                                     .color(palette.text_secondary),
@@ -1328,14 +1362,14 @@ ui.horizontal(|ui| {
 
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             let mode_label = match self.config.stacks[idx].mode {
-                                DisplayMode::Auto => "Авто",
-                                DisplayMode::Fan => "Веер",
-                                DisplayMode::Grid => "Сетка",
+                                DisplayMode::Auto => t.mode_auto,
+                                DisplayMode::Fan => t.mode_fan,
+                                DisplayMode::Grid => t.mode_grid,
                             };
                             let mode_options = [
-                                (DisplayMode::Auto, "Авто"),
-                                (DisplayMode::Fan, "Веер"),
-                                (DisplayMode::Grid, "Сетка"),
+                                (DisplayMode::Auto, t.mode_auto),
+                                (DisplayMode::Fan, t.mode_fan),
+                                (DisplayMode::Grid, t.mode_grid),
                             ];
                             if winui_combobox(
                                 ui,
@@ -1358,7 +1392,7 @@ ui.horizontal(|ui| {
                     ui.horizontal(|ui| {
                         ui.set_min_height(32.0);
                         ui.label(
-                            RichText::new("Колонок в сетке:")
+                            RichText::new(t.grid_columns_label)
                                 .size(12.5)
                                 .color(palette.text_secondary),
                         );
@@ -1380,7 +1414,7 @@ ui.horizontal(|ui| {
                         if self.config.stacks[idx].mode == DisplayMode::Auto {
                             ui.add_space(20.0);
                             ui.label(
-                                RichText::new("Порог перехода в сетку:")
+                                RichText::new(t.auto_threshold_label)
                                     .size(12.5)
                                     .color(palette.text_secondary),
                             );
@@ -1408,7 +1442,7 @@ ui.horizontal(|ui| {
                 // Карточка 4: Иконка ярлыка стека
                 winui_card(ui, palette, |ui| {
                     ui.label(
-                        RichText::new("Иконка ярлыка стека")
+                        RichText::new(t.stack_icon_label)
                             .size(13.5)
                             .color(palette.text_primary),
                     );
@@ -1446,7 +1480,7 @@ ui.horizontal(|ui| {
                                 .icon_path
                                 .as_ref()
                                 .map(|p| p.to_string_lossy().to_string())
-                                .unwrap_or_else(|| "Стандартная иконка приложения".into());
+                                .unwrap_or_else(|| t.default_app_icon.into());
                             ui.label(
                                 RichText::new(icon_desc)
                                     .size(12.0)
@@ -1456,13 +1490,13 @@ ui.horizontal(|ui| {
                             ui.horizontal(|ui| {
                                 if winui_button(
                                     ui,
-                                    "Выбрать иконку",
+                                    t.choose_icon_btn,
                                     Some("\u{EB9F}"),
                                     false,
                                     palette,
                                 ) {
                                     let mut dialog = rfd::FileDialog::new()
-                                        .add_filter("Иконки и программы", &["ico", "exe", "dll"]);
+                                        .add_filter(t.choose_icon_filter, &["ico", "exe", "dll"]);
                                     if let Some(icons_dir) = ensure_user_icons_dir() {
                                         dialog = dialog.set_directory(icons_dir);
                                     }
@@ -1476,7 +1510,7 @@ ui.horizontal(|ui| {
                                     ui.add_space(6.0);
                                     if winui_button(
                                         ui,
-                                        "Сбросить",
+                                        t.reset,
                                         Some("\u{E72C}"),
                                         false,
                                         palette,
@@ -1494,22 +1528,22 @@ ui.horizontal(|ui| {
                 // Нижние кнопки действий с нативным глифом \u{E768} (Play)
                 ui.horizontal(|ui| {
                     let stack_id = self.config.stacks[idx].id.clone();
-                    if winui_button(ui, "Тест раскрытия", Some("\u{E768}"), false, palette)
+                    if winui_button(ui, t.test_expand_btn, Some("\u{E768}"), false, palette)
                     {
                         self.launch_test_stack(&stack_id);
                     }
                     ui.add_space(8.0);
                     let (shortcut_btn_label, shortcut_glyph) = if self.config.dock_mode {
-                        ("Обновить стек в Доке", "\u{E72C}")
+                        (t.update_dock_stack_btn, "\u{E72C}")
                     } else {
-                        ("Создать / обновить ярлык на рабочем столе", "\u{E707}")
+                        (t.update_desktop_shortcut_btn, "\u{E707}")
                     };
                     if winui_button(ui, shortcut_btn_label, Some(shortcut_glyph), true, palette) {
                         let profile = self.config.stacks[idx].clone();
                         match self.sync_stack_shortcut(&profile) {
                             Ok(_) => {
                                 self.status_message =
-                                    Some(("Ярлык успешно обновлён".into(), false));
+                                    Some((t.shortcut_updated_status.into(), false));
                             }
                             Err(e) => {
                                 self.status_message = Some((format!("Ошибка ярлыка: {}", e), true));

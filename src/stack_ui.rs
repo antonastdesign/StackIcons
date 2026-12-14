@@ -1,3 +1,4 @@
+use crate::i18n::{resolve_lang, tr};
 use crate::config::{AppConfig, DisplayMode, StackProfile};
 use crate::icons::IconCache;
 use crate::layout::{
@@ -139,6 +140,7 @@ impl eframe::App for StackFlyoutApp {
 
         let is_dark = ctx.style().visuals.dark_mode;
         let palette = WinUiPalette::from_dark_mode(is_dark);
+        let t = tr(resolve_lang(self._config.language));
 
         let elapsed = self.start_time.elapsed().as_secs_f32();
         let anim_t = (elapsed / 0.18).min(1.0);
@@ -154,7 +156,7 @@ impl eframe::App for StackFlyoutApp {
                 let bg_resp =
                     ui.interact(ui.max_rect(), ui.id().with("stack_bg_ctx"), Sense::click());
                 bg_resp.context_menu(|ui| {
-                    if ui.button("Настроить стеки").clicked() {
+                    if ui.button(t.configure_stacks) {
                         self.open_settings();
                         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                     }
@@ -208,7 +210,7 @@ impl StackFlyoutApp {
 
         if !self.search_query.is_empty() {
             child_ui.label(
-                egui::RichText::new(format!("Поиск: {}", self.search_query))
+                format!("{} {}", t.search_prefix, self.search_query), self.search_query))
                     .size(12.0)
                     .color(palette.accent),
             );
@@ -218,7 +220,7 @@ impl StackFlyoutApp {
         if self.filtered_items.is_empty() {
             child_ui.centered_and_justified(|ui| {
                 ui.label(
-                    egui::RichText::new("Папка пуста")
+                    RichText::new(t.folder_empty)
                         .size(13.0)
                         .color(palette.text_secondary),
                 );

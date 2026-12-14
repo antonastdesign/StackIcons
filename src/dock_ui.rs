@@ -1,3 +1,4 @@
+use crate::i18n::{resolve_lang, tr};
 use crate::config::{AppConfig, DockPosition};
 use crate::desktop_icons::restore_stacks_to_desktop;
 use crate::icons::IconCache;
@@ -134,6 +135,7 @@ impl eframe::App for DockApp {
             || fresh.dock_position != self.config.dock_position
             || (fresh.dock_margin - self.config.dock_margin).abs() > 0.5;
         self.config = fresh;
+        let t = tr(resolve_lang(self.config.language));
 
         let is_horizontal = matches!(
             self.config.dock_position,
@@ -235,15 +237,16 @@ impl eframe::App for DockApp {
                 let bg_resp =
                     ui.interact(panel_rect, ui.id().with("dock_ctx_menu"), Sense::click());
                 bg_resp.context_menu(|ui| {
-                    if ui.button("⚙  Настроить стеки").clicked() {
-                        self.open_settings();
-                    }
-                    if ui.button("🖥  Вернуть ярлыки на рабочий стол").clicked()
-                    {
-                        let _ = restore_stacks_to_desktop(&mut self.config);
-                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-                    }
-                });
+    if fluent_menu_item(ui, "\u{E713}", t.configure_stacks, &palette) {
+        self.open_settings();
+        ui.close_menu();
+    }
+    if fluent_menu_item(ui, "\u{E7F4}", t.restore_desktop_icons, &palette) {
+        let _ = restore_stacks_to_desktop(&mut self.config);
+        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+    }
+});
+
 
                 let inner = panel_rect.shrink(padding - 1.0);
                 let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner));
@@ -340,25 +343,24 @@ impl eframe::App for DockApp {
                         }
 
                         bin_resp.context_menu(|ui| {
-                            if fluent_menu_item(ui, "\u{EC50}", "Открыть Корзину", &palette)
-                            {
-                                let _ = Command::new("explorer.exe")
-                                    .arg("shell:RecycleBinFolder")
-                                    .spawn();
-                                ui.close_menu();
-                            }
-                            if fluent_menu_item(ui, "\u{E74D}", "Очистить Корзину", &palette)
-                            {
-                                empty_system_recycle_bin();
-                                ui.close_menu();
-                            }
-                        });
+    if fluent_menu_item(ui, "\u{EC50}", t.open_recycle_bin, &palette) {
+        let _ = Command::new("explorer.exe")
+            .arg("shell:RecycleBinFolder")
+            .spawn();
+        ui.close_menu();
+    }
+    if fluent_menu_item(ui, "\u{E74D}", t.empty_recycle_bin, &palette) {
+        empty_system_recycle_bin();
+        ui.close_menu();
+    }
+});
+
 
                         if bin_resp.hovered() {
                             let tip = if self.recycle_is_full {
-                                "Корзина (есть файлы)"
+                                t.recycle_bin_full
                             } else {
-                                "Корзина (пуста)"
+                                t.recycle_bin_empty
                             };
                             hovered_tooltip = Some((tip.to_string(), bin_rect));
                         }
@@ -415,7 +417,7 @@ impl eframe::App for DockApp {
                         open_settings_clicked = true;
                     }
                     if gear_resp.hovered() {
-                        hovered_tooltip = Some(("Настроить стеки".to_string(), gear_rect));
+                        hovered_tooltip = Some((t.configure_stacks.to_string(), gear_rect));
                     }
                 };
                 if is_horizontal {

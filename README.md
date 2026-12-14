@@ -6,7 +6,7 @@
 
   <p>
     <a href="https://github.com/antonastdesign/StackIcons/releases">
-      <img src="assets/badges/download.svg" alt="Download v1.0.5" />
+      <img src="assets/badges/download.svg" alt="Download v1.1.0" />
     </a>
     <img src="assets/badges/platform.svg" alt="Platform Win 10/11 (x64)" />
     <img src="assets/badges/rust.svg" alt="Built with Rust" />
@@ -34,15 +34,15 @@
 ## 📥 Installation
 
 1. Go to the [**Releases**](https://github.com/antonastdesign/StackIcons/releases) page.
-2. Download `StackIcons_Setup_1.0.5_x64.exe`.
+2. Download `StackIcons_Setup_1.1.0_x64.exe`.
 3. Run the installer and choose your preferred installation mode (for the current user without admin rights, or system-wide for all users).
 4. Launch **Stack Icons**, create your first stack, and place shortcuts on your desktop or enable the Dock!
 
 ## 🗺 Roadmap
 
 * [x] **v1.0.x** — Core Fan & Grid layouts, WinUI 3 settings UI, desktop-level Dock, and multilingual installer.
-* [ ] **v1.1** — UI/UX polish, drag-and-drop folders/icons into settings, customizable icon sizes & opacity.
-* [ ] **v1.2** — Built-in interface localization (English, Russian, and community translations).
+* [x] **v1.1** — UI/UX polish, Built-in interface localization (English, Russian, and community translations).
+* [ ] **v1.2** — Drag-and-drop folders/icons into settings, customizable icon sizes & opacity.
 
 
 ## 👥 Authors & License

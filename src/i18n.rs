@@ -113,7 +113,6 @@ pub struct Strings {
 
     // Редактор стека
     pub stack_editor_title: &'static str,
-    pub stack_editor_subtitle: &'static str,
     pub stack_name_label: &'static str,
     pub stack_folder_label: &'static str,
     pub stack_mode_title: &'static str,
@@ -216,7 +215,6 @@ static STRINGS_RU: Strings = Strings {
     about_and: "и",
 
     stack_editor_title: "Настройка стека",
-    stack_editor_subtitle: "Нативное 64-битное разрешение путей без ошибок Program Files (x86)",
     stack_name_label: "Название стека",
     stack_folder_label: "Целевая папка с ярлыками программ",
     stack_mode_title: "Режим раскрытия",
@@ -308,7 +306,6 @@ about_source_prefix: "Source code is available on",
 about_more_prefix: "More info on",
 about_and: "and",
 stack_editor_title: "Stack settings",
-stack_editor_subtitle: "Native 64-bit path resolution without Program Files (x86) issues",
 stack_name_label: "Stack name",
 stack_folder_label: "Target folder with shortcuts or files",
 stack_mode_title: "Display mode",

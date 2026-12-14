@@ -1,7 +1,6 @@
 use crate::config::{AppConfig, AppLanguage, DisplayMode, DockPosition, StackProfile, ThemeSetting};
 use crate::i18n::{resolve_lang, tr, Strings};
 use crate::autostart::{ensure_user_icons_dir, is_dock_autostart_enabled, set_dock_autostart};
-use crate::config::{AppConfig, DisplayMode, DockPosition, StackProfile, ThemeSetting};
 use crate::desktop_icons::{
     move_stacks_to_dock, restore_stacks_to_desktop, set_desktop_recycle_bin_hidden,
 };
@@ -647,23 +646,23 @@ Stroke::new(1.0, palette.divider),
             )
             .show(ctx, |ui| match self.active_nav {
                 NavSection::Settings => {
-                    self.render_settings_page(ctx, ui, &palette, &exe_path);
+                    self.render_settings_page(ctx, ui, &palette, &exe_path, t);
                 }
-                             NavSection::Stack(idx) => {
-                 if idx < self.config.stacks.len() {
-                     self.render_stack_editor_page(ctx, ui, idx, &palette, &exe_path);
-                 } else if self.config.stacks.is_empty() {
-                     self.render_welcome_guide_page(ui, &palette);
-                 } else {
-                     self.active_nav = NavSection::Stack(self.config.stacks.len() - 1);
-                 }
-             }
+                NavSection::Stack(idx) => {
+                    if idx < self.config.stacks.len() {
+                        self.render_stack_editor_page(ctx, ui, idx, &palette, &exe_path, t);
+                    } else if self.config.stacks.is_empty() {
+                        self.render_welcome_guide_page(ui, &palette, t);
+                    } else {
+                        self.active_nav = NavSection::Stack(self.config.stacks.len() - 1);
+                    }
+                }
             });
     }
 }
 impl SettingsApp {
      /// Стартовый экран-инструкция, когда не создано ни одного стека (в духе Standalone Stack 2 + WinUI 3)
- fn render_welcome_guide_page(&mut self, ui: &mut egui::Ui, palette: &WinUiPalette) {
+ fn render_welcome_guide_page(&mut self, ui: &mut egui::Ui, palette: &WinUiPalette, t: &Strings) {
      ui.label(
          RichText::new(t.welcome_title)
              .size(24.0)
@@ -677,15 +676,26 @@ impl SettingsApp {
              .color(palette.text_secondary),
      );
      ui.add_space(16.0);
+ 
+    /// Стартовый экран-инструкция, когда не создано ни одного стека
+    fn render_welcome_guide_page(&mut self, ui: &mut egui::Ui, palette: &WinUiPalette, t: &Strings) {
+        ui.label(
+            RichText::new(t.welcome_title)
+                .size(24.0)
+                .strong()
+                .color(palette.text_primary),
+        );
+        ui.add_space(2.0);
+        ui.label(
+            RichText::new(t.welcome_subtitle)
+                .size(13.0)
+                .color(palette.text_secondary),
+        );
+        ui.add_space(16.0);
 
-             let steps = [
-            for (i, text) in t.welcome_steps.iter().enumerate(),
-        ];
-
-
-             winui_card(ui, palette, |ui| {
+        winui_card(ui, palette, |ui| {
             ui.spacing_mut().item_spacing.y = 10.0;
-            for (i, text) in steps.iter().enumerate() {
+            for (i, text) in t.welcome_steps.iter().enumerate() {
                 ui.horizontal(|ui| {
                     let (badge_rect, _) =
                         ui.allocate_exact_size(Vec2::splat(22.0), egui::Sense::hover());
@@ -715,34 +725,32 @@ impl SettingsApp {
             }
         });
 
-     ui.add_space(16.0);
+        ui.add_space(16.0);
 
-     // Дублирующая акцентная кнопка прямо под инструкцией для удобства первого запуска
-     if winui_button(ui, t.create_first_stack_btn, Some("\u{E710}"), true, palette) {
-         if let Some(folder) = rfd::FileDialog::new()
-             .set_title(t.select_folder_dialog)
-             .pick_folder()
-         {
-             let name = folder
-                 .file_name()
-                 .and_then(|n| n.to_str())
-                 .unwrap_or(t.new_stack_default_name)
-                 .to_string();
-             let ts = SystemTime::now()
-                 .duration_since(UNIX_EPOCH)
-                 .map(|d| d.as_millis())
-                 .unwrap_or(0);
-             let id = format!("stack_{}", ts);
-             let profile = StackProfile::new(id, name, folder);
-             self.config.stacks.push(profile);
-             self.active_nav = NavSection::Stack(self.config.stacks.len() - 1);
-             self.save_quietly();
-             self.status_message = Some((
-                 t.stack_created_status.into(),
-                 false,
-             ));
-         }
-     }
+        if winui_button(ui, t.create_first_stack_btn, Some("\u{E710}"), true, palette) {
+            if let Some(folder) = rfd::FileDialog::new()
+                .set_title(t.select_folder_dialog)
+                .pick_folder()
+            {
+                let name = folder
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or(t.new_stack_default_name)
+                    .to_string();
+                let ts = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map(|d| d.as_millis())
+                    .unwrap_or(0);
+                let id = format!("stack_{}", ts);
+                let profile = StackProfile::new(id, name, folder);
+                self.config.stacks.push(profile);
+                self.active_nav = NavSection::Stack(self.config.stacks.len() - 1);
+                self.save_quietly();
+                self.status_message = Some((t.stack_created_status.into(), false));
+            }
+        }
+    }
+    
  }
     /// Страница «Настройки» в стиле WinUI 3 Gallery (SettingsCard + SettingsExpander)
     fn render_settings_page(
@@ -754,7 +762,7 @@ impl SettingsApp {
         t: &Strings,
     ) {
         ui.label(
-            RichText::newt.settings
+            RichText::new(t.settings)
                 .size(26.0)
                 .strong()
                 .color(palette.text_primary),
@@ -873,13 +881,13 @@ impl SettingsApp {
                             ui.add_space(10.0);
                             ui.vertical(|ui| {
                                 ui.label(
-                                    RichText::new("Собрать все стеки в Док")
+                                    RichText::new(t.dock_title)
                                         .size(13.5)
                                         .color(palette.text_primary),
                                 );
                                 ui.label(
                                     RichText::new(
-                                        "Скрыть ярлыки с рабочего стола и объединить стеки в панель Дока",
+                                        t.dock_subtitle,
                                     )
                                     .size(11.5)
                                     .color(palette.text_secondary),
@@ -1279,6 +1287,7 @@ ui.horizontal(|ui| {
         idx: usize,
         palette: &WinUiPalette,
         exe_path: &std::path::Path,
+        t: &Strings,
     ) {
         let mut changed = false;
         let stack_title = self.config.stacks[idx].name.clone();

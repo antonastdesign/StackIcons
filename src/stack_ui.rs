@@ -156,7 +156,7 @@ impl eframe::App for StackFlyoutApp {
                 let bg_resp =
                     ui.interact(ui.max_rect(), ui.id().with("stack_bg_ctx"), Sense::click());
                 bg_resp.context_menu(|ui| {
-                    if ui.button(t.configure_stacks) {
+                    if ui.button(t.configure_stacks).clicked() {
                         self.open_settings();
                         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                     }
@@ -190,6 +190,7 @@ impl StackFlyoutApp {
         palette: &WinUiPalette,
         ease: f32,
     ) {
+        let t = tr(resolve_lang(self._config.language));
         // Плавное появление снизу вверх
         let y_offset = (1.0 - ease) * 14.0;
         let rect = grid.panel_rect.translate(Vec2::new(0.0, y_offset));
@@ -209,8 +210,8 @@ impl StackFlyoutApp {
         let mut child_ui = ui.new_child(egui::UiBuilder::new().max_rect(inner_rect));
 
         if !self.search_query.is_empty() {
-            child_ui.label(
-                format!("{} {}", t.search_prefix, self.search_query), self.search_query))
+                        child_ui.label(
+                egui::RichText::new(format!("{} {}", t.search_prefix, self.search_query))
                     .size(12.0)
                     .color(palette.accent),
             );
@@ -220,7 +221,7 @@ impl StackFlyoutApp {
         if self.filtered_items.is_empty() {
             child_ui.centered_and_justified(|ui| {
                 ui.label(
-                    RichText::new(t.folder_empty)
+                    egui::RichText::new(t.folder_empty)
                         .size(13.0)
                         .color(palette.text_secondary),
                 );

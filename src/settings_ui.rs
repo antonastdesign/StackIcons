@@ -42,11 +42,7 @@ impl SettingsApp {
     pub fn new(cc: &eframe::CreationContext<'_>, config: AppConfig) -> Self {
         apply_theme_preference(&cc.egui_ctx, config.theme);
         register_fluent_icons_font(&cc.egui_ctx);
-        let active_nav = if config.stacks.is_empty() {
-            NavSection::Settings
-        } else {
-            NavSection::Stack(0)
-        };
+        let active_nav = NavSection::Stack(0);
         Self {
             config,
             active_nav,
@@ -562,11 +558,12 @@ let _ = std::fs::remove_file(p);
 let storage_p = shortcut_path_in_dock_storage(&removed);
 let _ = std::fs::remove_file(storage_p);
 self.config.desktop_positions.remove(&removed.id);
-self.active_nav = if self.config.stacks.is_empty() {
-NavSection::Settings
-} else {
-NavSection::Stack(idx.min(self.config.stacks.len() - 1))
-};
+                 self.active_nav = if self.config.stacks.is_empty() {
+                     NavSection::Stack(0)
+                 } else {
+                     NavSection::Stack(idx.min(self.config.stacks.len() - 1))
+                 };
+
 self.save_quietly();
 }
 // Нижний блок: разделитель + пункт «Настройки» (40 px, в едином ритме со стеками)
@@ -649,17 +646,108 @@ Stroke::new(1.0, palette.divider),
                 NavSection::Settings => {
                     self.render_settings_page(ctx, ui, &palette, &exe_path);
                 }
-                NavSection::Stack(idx) => {
-                    if idx < self.config.stacks.len() {
-                        self.render_stack_editor_page(ctx, ui, idx, &palette, &exe_path);
-                    } else {
-                        self.active_nav = NavSection::Settings;
-                    }
-                }
+                             NavSection::Stack(idx) => {
+                 if idx < self.config.stacks.len() {
+                     self.render_stack_editor_page(ctx, ui, idx, &palette, &exe_path);
+                 } else if self.config.stacks.is_empty() {
+                     self.render_welcome_guide_page(ui, &palette);
+                 } else {
+                     self.active_nav = NavSection::Stack(self.config.stacks.len() - 1);
+                 }
+             }
             });
     }
 }
 impl SettingsApp {
+     /// Стартовый экран-инструкция, когда не создано ни одного стека (в духе Standalone Stack 2 + WinUI 3)
+ fn render_welcome_guide_page(&mut self, ui: &mut egui::Ui, palette: &WinUiPalette) {
+     ui.label(
+         RichText::new("Добро пожаловать в Stack Icons")
+             .size(24.0)
+             .strong()
+             .color(palette.text_primary),
+     );
+     ui.add_space(2.0);
+     ui.label(
+         RichText::new("Чтобы создать свой первый стек на рабочем столе или в Доке:")
+             .size(13.0)
+             .color(palette.text_secondary),
+     );
+     ui.add_space(16.0);
+
+             let steps = [
+            "Соберите ярлыки нужных программ, файлов или папок и рассортируйте их по категориям в отдельные папки.",
+            "Переместите эти папки в системную директорию программы: Документы\\Stack Icons\\Icons.",
+            "Нажмите «Создать новый стек» в левой панели (или кнопку ниже).",
+            "Выберите одну из созданных папок с ярлыками.",
+            "При необходимости измените название стека и назначьте ему иконку (её можно выбрать прямо из той же папки Icons).",
+            "Выберите режим раскрытия: Авто, Веер или Сетка.",
+            "Укажите количество колонок в сетке и порог автоматического перехода в сетку.",
+            "Нажмите «Создать / обновить ярлык на рабочем столе» — либо соберите все стеки в панель Дока в разделе «Настройки».",
+        ];
+
+
+             winui_card(ui, palette, |ui| {
+            ui.spacing_mut().item_spacing.y = 10.0;
+            for (i, text) in steps.iter().enumerate() {
+                ui.horizontal(|ui| {
+                    let (badge_rect, _) =
+                        ui.allocate_exact_size(Vec2::splat(22.0), egui::Sense::hover());
+                    ui.painter().rect_filled(
+                        badge_rect,
+                        CornerRadius::same(11),
+                        palette.accent.gamma_multiply(0.18),
+                    );
+                    ui.painter().text(
+                        badge_rect.center(),
+                        egui::Align2::CENTER_CENTER,
+                        format!("{}", i + 1),
+                        egui::FontId::proportional(12.0),
+                        palette.accent,
+                    );
+
+                    ui.add_space(8.0);
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(*text)
+                                .size(13.0)
+                                .color(palette.text_primary),
+                        )
+                        .wrap(),
+                    );
+                });
+            }
+        });
+
+     ui.add_space(16.0);
+
+     // Дублирующая акцентная кнопка прямо под инструкцией для удобства первого запуска
+     if winui_button(ui, "Создать первый стек", Some("\u{E710}"), true, palette) {
+         if let Some(folder) = rfd::FileDialog::new()
+             .set_title("Выберите папку для нового стека")
+             .pick_folder()
+         {
+             let name = folder
+                 .file_name()
+                 .and_then(|n| n.to_str())
+                 .unwrap_or("Новый стек")
+                 .to_string();
+             let ts = SystemTime::now()
+                 .duration_since(UNIX_EPOCH)
+                 .map(|d| d.as_millis())
+                 .unwrap_or(0);
+             let id = format!("stack_{}", ts);
+             let profile = StackProfile::new(id, name, folder);
+             self.config.stacks.push(profile);
+             self.active_nav = NavSection::Stack(self.config.stacks.len() - 1);
+             self.save_quietly();
+             self.status_message = Some((
+                 "Новый стек создан. Нажмите «Создать / обновить ярлык на рабочем столе»".into(),
+                 false,
+             ));
+         }
+     }
+ }
     /// Страница «Настройки» в стиле WinUI 3 Gallery (SettingsCard + SettingsExpander)
     fn render_settings_page(
         &mut self,

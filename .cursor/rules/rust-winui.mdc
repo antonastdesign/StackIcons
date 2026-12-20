@@ -1,0 +1,14 @@
+---
+description: Правила разработки 64-битного аналога Standalone Stack 2 на Rust в стиле WinUI 3
+globs: ["**/*.rs", "Cargo.toml"]
+alwaysApply: true
+---
+
+# Контекст проекта StackFlow
+
+- Платформа: строго Windows 10/11 x86_64 (`#![windows_subsystem = "windows"]`).
+- Стек: `eframe` / `egui` (0.30+), официальный крейт `windows`, `serde` / `serde_json`, `rfd`, `image`.
+- Стиль интерфейса: строго WinUI 3 (Windows 11 Design Language). Никаких элементов macOS или других ОС.
+- Работа с ярлыками `.lnk` и путями: только 64-битный COM (`IShellLinkW`), никаких подмен на `Program Files (x86)`.
+- Обработка ошибок: запрещено использовать `.unwrap()` при работе с файлами и WinAPI, используй `Result` и логирование.
+- При редактировании кода всегда проверяй компиляцию командой `cargo check`.

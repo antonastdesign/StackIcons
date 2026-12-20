@@ -1,0 +1,18 @@
+END USER LICENSE AGREEMENT (EULA)
+Software: Stack Icons
+Copyright (c) 2026 Anton Astafurov. All Rights Reserved.
+
+Please read this agreement carefully before installing the software. By installing or using "Stack Icons", you agree to be bound by the terms of this Agreement.
+
+1. GRANT OF LICENSE
+The Copyright Holder grants you a free, non-exclusive license to install and use the original, unmodified version of "Stack Icons" on any number of computers for personal, non-commercial purposes.
+
+2. RESTRICTIONS
+You may NOT:
+- Modify, reverse engineer, decompile, or disassemble the software.
+- Create derivative works or modified builds based on the software without prior written permission from the Copyright Holder.
+- Sell, rent, lease, sublicense, or commercially distribute the software.
+- Remove or alter any copyright notices within the software.
+
+3. DISCLAIMER OF WARRANTY
+The software is provided "AS IS", without warranty of any kind, express or implied. In no event shall the Copyright Holder be liable for any direct, indirect, incidental, or consequential damages, or loss of data arising out of the use or inability to use the software.

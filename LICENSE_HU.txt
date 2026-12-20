@@ -1,0 +1,18 @@
+VÉGFELHASZNÁLÓI LICENCSZERZŐDÉS (EULA)
+Szoftver: Stack Icons
+Copyright (c) 2026 Anton Astafurov. Minden jog fenntartva.
+
+Kérjük, a szoftver telepítése előtt figyelmesen olvassa el ezt a megállapodást. A „Stack Icons” telepítésével vagy használatával Ön elfogadja a jelen Megállapodás feltételeit.
+
+1. A LICENC MEGADÁSA
+A Szerzői Jog Jogosultja ingyenes, nem kizárólagos licencet ad Önnek a „Stack Icons” eredeti, módosítatlan változatának telepítésére és használatára tetszőleges számú számítógépen, személyes, nem kereskedelmi célokra.
+
+2. KORLÁTOZÁSOK
+TILOS az Ön számára:
+- A szoftver módosítása, visszafejtése (reverse engineering), visszafordítása vagy szétszerelése.
+- Származékos művek vagy módosított változatok létrehozása a szoftver alapján a Szerzői Jog Jogosultjának előzetes írásbeli engedélye nélkül.
+- A szoftver eladása, bérbeadása, lízingelése, továbbengedélyezése vagy kereskedelmi terjesztése.
+- A szoftverben található szerzői jogi megjegyzések eltávolítása vagy módosítása.
+
+3. GARANCIA KIZÁRÁSA
+A szoftvert „AHOGY VAN” (AS IS) állapotban biztosítjuk, bármilyen kifejezett vagy hallgatólagos garancia nélkül. A Szerzői Jog Jogosultja semmilyen esetben sem tehető felelőssé semmilyen közvetlen, közvetett, véletlen vagy következményes kárért, illetve adatvesztésért, amely a szoftver használatából vagy használhatatlanságából ered.

@@ -1,0 +1,18 @@
+ENDBENUTZER-LIZENZVERTRAG (EULA)
+Software: Stack Icons
+Copyright (c) 2026 Anton Astafurov. Alle Rechte vorbehalten.
+
+Bitte lesen Sie diese Vereinbarung sorgfältig durch, bevor Sie die Software installieren. Durch die Installation oder Nutzung von „Stack Icons“ erklären Sie sich mit den Bedingungen dieser Vereinbarung einverstanden.
+
+1. LIZENZGEWÄHRUNG
+Der Urheberrechtsinhaber gewährt Ihnen eine kostenlose, nicht-exklusive Lizenz zur Installation und Nutzung der unveränderten Originalversion von „Stack Icons“ auf einer beliebigen Anzahl von Computern für persönliche, nicht-kommerzielle Zwecke.
+
+2. EINSCHRÄNKUNGEN
+Es ist Ihnen NICHT gestattet:
+- Die Software zu verändern, zurückzuentwickeln (Reverse Engineering), zu dekompilieren oder zu disassemblieren.
+- Abgeleitete Werke oder modifizierte Versionen auf Grundlage der Software ohne vorherige schriftliche Genehmigung des Urheberrechtsinhabers zu erstellen.
+- Die Software zu verkaufen, zu vermieten, zu verleasen, unterzulizenzieren oder kommerziell zu vertreiben.
+- Urheberrechtshinweise innerhalb der Software zu entfernen oder zu verändern.
+
+3. GEWÄHRLEISTUNGSAUSSCHLUSS
+Die Software wird „WIE BESEHEN“ (AS IS) ohne jegliche ausdrückliche oder stillschweigende Gewährleistung bereitgestellt. In keinem Fall haftet der Urheberrechtsinhaber für direkte, indirekte, zufällige oder Folgeschäden sowie Datenverluste, die aus der Nutzung oder der Unmöglichkeit der Nutzung der Software entstehen.

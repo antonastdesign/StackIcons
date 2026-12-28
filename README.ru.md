@@ -11,8 +11,8 @@
     <img src="assets/badges/platform_ru.svg" alt="Платформа: Win 10/11 (x64)" />
     <img src="assets/badges/rust_ru.svg" alt="Сделано на Rust" />
   </p>
-  <p>
-    <a href="README.md">English</a> • <a href="README.ru.md">Русский</a> • <a href="README.by.md">Беларуская</a>
+   <p>
+    <a href="README.md">English</a> • <a href="README.ru.md">Русский</a> • <a href="README.by.md">Беларуская</a> • <a href="README.fr.md">Français</a>
   </p>
 </div>
 
@@ -35,7 +35,7 @@
 ## 📥 Установка
 
 1. Перейдите в раздел [**Releases**](https://github.com/antonastdesign/StackIcons/releases).
-2. Скачайте установщик `StackIcons_Setup_1.2.2_x64.exe`.
+2. Скачайте установщик `StackIcons_Setup_1.2.3_x64.exe`.
 3. Запустите установку и выберите удобный режим (только для текущего пользователя без прав администратора или для всех пользователей системы).
 4. Откройте **Stack Icons**, создайте первый стек и добавьте ярлык на рабочий стол или включите Док!
 

@@ -11,8 +11,8 @@
     <img src="assets/badges/platform_by.svg" alt="Платформа: Win 10/11 (x64)" />
     <img src="assets/badges/rust_by.svg" alt="Створана на Rust" />
   </p>
-  <p>
-    <a href="README.md">English</a> • <a href="README.ru.md">Русский</a> • <a href="README.by.md">Беларуская</a>
+    <p>
+    <a href="README.md">English</a> • <a href="README.ru.md">Русский</a> • <a href="README.by.md">Беларуская</a> • <a href="README.fr.md">Français</a>
   </p>
 </div>
 
@@ -34,7 +34,7 @@ Stack Icons дапамагае пазбавіцца ад беспарадку н
 📥 Усталяванне
 
 1. Перайдзіце ў раздзел Releases.
-2. Спампуйце ўсталёўшчык StackIcons_Setup_1.2.2_x64.exe.
+2. Спампуйце ўсталёўшчык StackIcons_Setup_1.2.3_x64.exe.
 3. Запусціце ўсталяванне і выберыце зручны рэжым (толькі для бягучага карыстальніка без правоў адміністратара або для ўсіх карыстальнікаў сістэмы).
 4. Адкрыйце Stack Icons, стварыце першы стэк і дадайце ярлык на працоўны стол або ўключыце Док!
 

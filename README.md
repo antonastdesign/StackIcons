@@ -11,8 +11,8 @@
     <img src="assets/badges/platform.svg" alt="Platform Win 10/11 (x64)" />
     <img src="assets/badges/rust.svg" alt="Built with Rust" />
   </p>
-  <p>
-    <a href="README.md">English</a> • <a href="README.ru.md">Русский</a> • <a href="README.by.md">Беларуская</a>
+   <p>
+    <a href="README.md">English</a> • <a href="README.ru.md">Русский</a> • <a href="README.by.md">Беларуская</a> • <a href="README.fr.md">Français</a>
   </p>
 </div>
 
@@ -34,7 +34,7 @@
 ## 📥 Installation
 
 1. Go to the [**Releases**](https://github.com/antonastdesign/StackIcons/releases) page.
-2. Download `StackIcons_Setup_1.2.2_x64.exe`.
+2. Download `StackIcons_Setup_1.2.3_x64.exe`.
 3. Run the installer and choose your preferred installation mode (for the current user without admin rights, or system-wide for all users).
 4. Launch **Stack Icons**, create your first stack, and place shortcuts on your desktop or enable the Dock!
 

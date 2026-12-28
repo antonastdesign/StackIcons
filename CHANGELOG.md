@@ -1,5 +1,20 @@
 All significant changes to the Stack Icons project, from the very first release to the current version, are documented in this file.
 
+[v1.2.3] — 2026-12-28
+
+### Added
+
+- **Keyboard Navigation in Stacks:** Navigate through stack items using arrow keys (`Up`, `Down`, `Left`, `Right`) in both **Grid** and **Fan** display modes, and launch the selected shortcut with `Enter`.
+- **WinUI 3 Style Search Box:** Typing in **Grid** mode now brings up a sleek WinUI 3 search input with an accent focus indicator, vector search icon, and a quick-clear (`×`) button. Pressing `Esc` clears the active query first, and closes the flyout on a second press.
+- **French Localization (`Français`):** Added full French UI translation with automatic detection of `fr-*` Windows system locales.
+- **Serbian (Latin) Installer Support:** Added **Serbian (Latin)** language selection and localized EULA to the Windows setup wizard.
+
+### Changed & Fixed
+
+- Fixed text wrapping for long titles and subtitles across localized UIs in settings cards.
+- Aligned card widths and layout spacing in the stack editor.
+- General code cleanup and optimizations via `cargo clippy`.
+
 [v1.2.2] — 22.12.2026
 
 Added

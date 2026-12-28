@@ -34,7 +34,7 @@
 
 ## 📥 Installation
 
-1. Rendez-vous sur la page des [**Releases**](https://github.com).
+1. Rendez-vous sur la page des [**Releases**](https://github.com/antonastdesign/StackIcons/releases).
 2. Téléchargez `StackIcons_Setup_1.2.3_x64.exe`.
 3. Exécutez l'installateur et choisissez le mode d'installation souhaité (pour l'utilisateur actuel sans droits d'administrateur, ou pour tous les utilisateurs).
 4. Lancez **Stack Icons**, créez votre première pile et placez les raccourcis sur votre bureau ou activez le Dock !

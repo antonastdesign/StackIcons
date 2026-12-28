@@ -26,3 +26,6 @@ desktop.ini
 .DS_Store
 .vscode/
 .idea/
+.cursor/
+LICENSE_*.txt
+installer_output/

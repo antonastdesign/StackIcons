@@ -5,6 +5,7 @@ pub enum Lang {
     Ru,
     Be,
     En,
+    Fr,
 }
 
 pub fn resolve_lang(setting: AppLanguage) -> Lang {
@@ -12,6 +13,7 @@ pub fn resolve_lang(setting: AppLanguage) -> Lang {
         AppLanguage::Russian => Lang::Ru,
         AppLanguage::Belarusian => Lang::Be,
         AppLanguage::English => Lang::En,
+        AppLanguage::French => Lang::Fr,
         AppLanguage::System => detect_system_lang(),
     }
 }
@@ -48,6 +50,9 @@ fn detect_system_lang() -> Lang {
                 }
                 if locale.starts_with("be") {
                     return Lang::Be;
+                }
+                if locale.starts_with("fr") {
+                    return Lang::Fr;
                 }
             }
         }
@@ -86,6 +91,7 @@ pub struct Strings {
     pub lang_russian: &'static str,
     pub lang_belarusian: &'static str,
     pub lang_english: &'static str,
+    pub lang_french: &'static str,
 
     pub theme_title: &'static str,
     pub theme_subtitle: &'static str,
@@ -181,6 +187,7 @@ pub fn tr(lang: Lang) -> &'static Strings {
         Lang::Ru => &STRINGS_RU,
         Lang::Be => &STRINGS_BE,
         Lang::En => &STRINGS_EN,
+        Lang::Fr => &STRINGS_FR,
     }
 }
 
@@ -221,6 +228,7 @@ static STRINGS_RU: Strings = Strings {
     lang_russian: "Русский",
     lang_belarusian: "Беларуская",
     lang_english: "English",
+    lang_french: "Français",
 
     theme_title: "Тема приложения",
     theme_subtitle: "Выберите светлую, тёмную или системную тему оформления",
@@ -347,6 +355,7 @@ static STRINGS_BE: Strings = Strings {
     lang_russian: "Русский",
     lang_belarusian: "Беларуская",
     lang_english: "English",
+    lang_french: "Français",
 
     theme_title: "Тэма праграмы",
     theme_subtitle: "Выберыце светлую, цёмную або сістэмную тэму афармлення",
@@ -470,6 +479,7 @@ static STRINGS_EN: Strings = Strings {
     lang_russian: "Русский",
     lang_belarusian: "Беларуская",
     lang_english: "English",
+    lang_french: "Français",
 
     theme_title: "App theme",
     theme_subtitle: "Select light, dark, or system default theme",
@@ -549,4 +559,127 @@ static STRINGS_EN: Strings = Strings {
     backup_desc: "Create a backup copy of desktop stack icons",
     backup_btn: "Create backup",
     backup_done_status: "Backup copy of shortcuts created",
+};
+static STRINGS_FR: Strings = Strings {
+    my_stacks: "Mes piles",
+    create_new_stack: "Créer une nouvelle pile",
+    no_stacks_yet: "Aucune pile créée pour le moment",
+    delete_stack: "Supprimer la pile",
+    settings: "Paramètres",
+    browse: "Parcourir…",
+    reset: "Réinitialiser",
+    on_label: "Activé",
+    off_label: "Désactivé",
+    window_title: "Stack Icons — Gestionnaire de piles",
+
+    welcome_title: "Bienvenue dans Stack Icons",
+    welcome_subtitle: "Pour créer votre première pile sur le bureau ou dans le Dock :",
+    welcome_steps: [
+        "Rassemblez les raccourcis de vos applications, fichiers ou dossiers et classez-les par catégorie dans des dossiers distincts.",
+        "Déplacez ces dossiers dans le répertoire système de l'application : Documents\\Stack Icons\\Icons.",
+        "Cliquez sur « Créer une nouvelle pile » dans le panneau de gauche (ou sur le bouton ci-dessous).",
+        "Sélectionnez l'un des dossiers que vous avez créés.",
+        "Si nécessaire, renommez la pile et attribuez-lui une icône personnalisée (depuis ce même dossier Icons).",
+        "Choisissez le mode d'affichage : Auto, Éventail ou Grille.",
+        "Définissez le nombre de colonnes de la grille et le seuil de passage automatique en grille.",
+        "Cliquez sur « Créer / mettre à jour le raccourci sur le bureau » — ou regroupez toutes vos piles dans le Dock dans les Paramètres.",
+    ],
+    create_first_stack_btn: "Créer une première pile",
+    select_folder_dialog: "Sélectionner un dossier pour la nouvelle pile",
+    new_stack_default_name: "Nouvelle pile",
+    stack_created_status: "Nouvelle pile créée. Cliquez sur « Créer / mettre à jour le raccourci sur le bureau »",
+
+    settings_title: "Paramètres",
+    appearance_section: "Apparence et comportement",
+    language_title: "Langue de l'interface",
+    language_subtitle: "Choisissez la langue de l'application ou suivez celle de Windows",
+    lang_system: "Paramètre système",
+    lang_russian: "Русский",
+    lang_belarusian: "Беларуская",
+    lang_english: "English",
+    lang_french: "Français",
+
+    theme_title: "Thème de l'application",
+    theme_subtitle: "Sélectionnez le thème clair, sombre ou système",
+    theme_system: "Utiliser le paramètre système",
+    theme_light: "Clair",
+    theme_dark: "Sombre",
+
+    dock_title: "Regrouper toutes les piles dans le Dock",
+    dock_subtitle: "Masquer les raccourcis du bureau et réunir les piles dans une barre Dock flottante",
+    dock_position_label: "Position :",
+    pos_bottom: "En bas",
+    pos_top: "En haut",
+    pos_left: "À gauche",
+    pos_right: "À droite",
+    dock_margin_label: "Marge du bord :",
+    dock_autostart: "Démarrer le Dock automatiquement avec Windows",
+    dock_recycle_bin: "Déplacer la Corbeille dans le Dock",
+    stacks_moved_to_dock: "Piles regroupées dans le Dock, positions sur le bureau enregistrées",
+    stacks_restored_to_desktop: "Raccourcis des piles restaurés sur le bureau",
+
+    about_section: "À propos",
+    about_copyright: "© 2026 Anton Astafurov. Tous droits réservés.",
+    about_desc: "Gestionnaire moderne d'icônes de bureau et barre Dock pour Windows.",
+    about_authors: "Auteurs :",
+    about_author_name: "Anton Astafurov",
+    about_vk_name: "VK",
+    about_author_role: "— conception, design et tests",
+    about_ai_role: "Assistant IA Google — architecture et développement en Rust",
+    about_inspired: "Inspiré par l'utilitaire original Standalone Stack 2",
+    about_license: "Licence : Freeware (gratuit pour un usage personnel).",
+    about_source_prefix: "Le code source est disponible sur",
+    about_more_prefix: "Plus d'informations sur",
+    about_and: "et",
+
+    stack_editor_title: "Paramètres de la pile",
+    stack_name_label: "Nom de la pile",
+    stack_folder_label: "Dossier cible contenant les raccourcis ou fichiers",
+    stack_mode_title: "Mode d'affichage",
+    stack_mode_subtitle: "Choisissez le déploiement des éléments : éventail, grille ou auto",
+    mode_auto: "Auto",
+    mode_fan: "Éventail",
+    mode_grid: "Grille",
+    grid_columns_label: "Colonnes de la grille :",
+    auto_threshold_label: "Seuil de passage en grille :",
+    stack_icon_label: "Icône du raccourci de la pile",
+    default_app_icon: "Icône par défaut de l'application",
+    choose_icon_btn: "Choisir une icône…",
+    choose_icon_filter: "Icônes et programmes",
+    test_expand_btn: "Tester l'ouverture",
+    update_dock_stack_btn: "Mettre à jour la pile dans le Dock",
+    update_desktop_shortcut_btn: "Créer / mettre à jour le raccourci sur le bureau",
+    shortcut_updated_status: "Raccourci mis à jour avec succès",
+    show_grid_title_title: "Afficher le titre de la pile en mode Grille",
+    show_grid_title_subtitle: "Afficher le nom de la pile en haut lors de l'ouverture en grille",
+
+    configure_stacks: "Configurer les piles",
+    restore_desktop_icons: "Restaurer les raccourcis sur le bureau",
+    open_recycle_bin: "Ouvrir la Corbeille",
+    empty_recycle_bin: "Vider la Corbeille",
+    recycle_bin_full: "Corbeille (pleine)",
+    recycle_bin_empty: "Corbeille (vide)",
+    dock_show_labels: "Afficher les noms sous les icônes (Dock horizontal uniquement)",
+    recycle_bin_short: "Corbeille",
+
+    search_prefix: "Recherche :",
+    folder_empty: "Le dossier est vide",
+
+    update_up_to_date: "Votre application est à jour",
+    update_not_checked: "Aucune vérification des mises à jour effectuée",
+    update_checking: "Recherche de mises à jour…",
+    update_available_prefix: "Mise à jour disponible :",
+    update_error: "Échec de la vérification des mises à jour",
+    update_last_check_prefix: "Dernière vérification :",
+    update_today_at: "Aujourd'hui à",
+    update_yesterday_at: "Hier à",
+    update_never: "jamais",
+    update_check_btn: "Rechercher des mises à jour",
+    update_download_btn: "Télécharger sur GitHub",
+    update_download_url: "https://github.com",
+
+    backup_title: "Sauvegarde",
+    backup_desc: "Créer une copie de sauvegarde des icônes du bureau",
+    backup_btn: "Créer une sauvegarde",
+    backup_done_status: "Copie de sauvegarde des raccourcis créée",
 };

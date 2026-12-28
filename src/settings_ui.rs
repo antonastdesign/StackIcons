@@ -118,10 +118,8 @@ impl eframe::App for SettingsApp {
 
         handle_frameless_window_resize(ctx);
 
-        if !self.taskbar_icon_applied {
-            if apply_exe_icon_to_taskbar() {
-                self.taskbar_icon_applied = true;
-            }
+        if !self.taskbar_icon_applied && apply_exe_icon_to_taskbar() {
+            self.taskbar_icon_applied = true;
         }
 
         if let Some(rx) = &self.update_rx {
@@ -880,12 +878,14 @@ impl SettingsApp {
                             AppLanguage::Russian => t.lang_russian,
                             AppLanguage::Belarusian => t.lang_belarusian,
                             AppLanguage::English => t.lang_english,
+                            AppLanguage::French => t.lang_french,
                         };
                         let options = [
                             (AppLanguage::System, t.lang_system),
-                            (AppLanguage::Russian, t.lang_russian),
                             (AppLanguage::Belarusian, t.lang_belarusian),
                             (AppLanguage::English, t.lang_english),
+                            (AppLanguage::French, t.lang_french),
+                            (AppLanguage::Russian, t.lang_russian),
                         ];
                         if winui_combobox(
                             ui,
@@ -912,7 +912,7 @@ impl SettingsApp {
                 winui_settings_card(
                     ui,
                     palette,
-                    |painter, center, color| paint_palette_icon(painter, center, color),
+                    paint_palette_icon,
                     t.theme_title,
                     t.theme_subtitle,
                     |ui| {
@@ -932,7 +932,7 @@ impl SettingsApp {
                             &mut self.config.theme,
                             theme_label,
                             &options,
-                            150.0,
+                            215.0,
                             palette,
                         ) {
                             apply_theme_preference(ctx, self.config.theme);
@@ -998,17 +998,26 @@ impl SettingsApp {
                             paint_dock_icon(ui.painter(), icon_rect.center(), palette.text_primary);
 
                             ui.add_space(10.0);
-                            ui.vertical(|ui| {
-                                ui.label(
-                                    RichText::new(t.dock_title)
-                                        .size(13.5)
-                                        .color(palette.text_primary),
-                                );
-                                ui.label(
-                                    RichText::new(t.dock_subtitle)
-                                        .size(11.5)
-                                        .color(palette.text_secondary),
-                                );
+                            let left_text_w = (ui.available_width() - 135.0).max(160.0);
+                            ui.allocate_ui(Vec2::new(left_text_w, 36.0), |ui| {
+                                ui.vertical(|ui| {
+                                    ui.add(
+                                        egui::Label::new(
+                                            RichText::new(t.dock_title)
+                                                .size(13.5)
+                                                .color(palette.text_primary),
+                                        )
+                                        .wrap(),
+                                    );
+                                    ui.add(
+                                        egui::Label::new(
+                                            RichText::new(t.dock_subtitle)
+                                                .size(11.5)
+                                                .color(palette.text_secondary),
+                                        )
+                                        .wrap(),
+                                    );
+                                });
                             });
 
                             ui.with_layout(
@@ -1663,23 +1672,26 @@ impl SettingsApp {
                             .color(palette.text_primary),
                     );
                     ui.add_space(8.0);
-                    ui.horizontal(|ui| {
-                        let mut path_str = self.config.stacks[idx]
-                            .target_folder
-                            .to_string_lossy()
-                            .to_string();
-                        let box_w = (ui.available_width() - 120.0).max(120.0);
-                        if winui_textbox(ui, &mut path_str, box_w, palette) {
-                            self.config.stacks[idx].target_folder = path_str.into();
-                            changed = true;
-                        }
-                        ui.add_space(8.0);
-                        if winui_button(ui, t.browse, Some("\u{E838}"), false, palette) {
-                            if let Some(folder) = rfd::FileDialog::new().pick_folder() {
-                                self.config.stacks[idx].target_folder = folder;
+                    let row_w = ui.available_width();
+                    ui.allocate_ui(Vec2::new(row_w, 32.0), |ui| {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if winui_button(ui, t.browse, Some("\u{E838}"), false, palette) {
+                                if let Some(folder) = rfd::FileDialog::new().pick_folder() {
+                                    self.config.stacks[idx].target_folder = folder;
+                                    changed = true;
+                                }
+                            }
+                            ui.add_space(8.0);
+                            let mut path_str = self.config.stacks[idx]
+                                .target_folder
+                                .to_string_lossy()
+                                .to_string();
+                            let box_w = ui.available_width().max(120.0);
+                            if winui_textbox(ui, &mut path_str, box_w, palette) {
+                                self.config.stacks[idx].target_folder = path_str.into();
                                 changed = true;
                             }
-                        }
+                        });
                     });
                 });
 
@@ -1927,13 +1939,24 @@ fn winui_settings_card(
                 draw_icon(ui.painter(), icon_rect.center(), palette.text_primary);
 
                 ui.add_space(10.0);
-                ui.vertical(|ui| {
-                    ui.label(RichText::new(title).size(13.5).color(palette.text_primary));
-                    ui.label(
-                        RichText::new(subtitle)
-                            .size(11.5)
-                            .color(palette.text_secondary),
-                    );
+                let text_max_w = (inner_w - 265.0).max(160.0);
+                ui.allocate_ui(Vec2::new(text_max_w, 36.0), |ui| {
+                    ui.vertical(|ui| {
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(title).size(13.5).color(palette.text_primary),
+                            )
+                            .wrap(),
+                        );
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(subtitle)
+                                    .size(11.5)
+                                    .color(palette.text_secondary),
+                            )
+                            .wrap(),
+                        );
+                    });
                 });
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -1942,6 +1965,7 @@ fn winui_settings_card(
             });
         });
 }
+
 fn winui_card(ui: &mut egui::Ui, palette: &WinUiPalette, add_contents: impl FnOnce(&mut egui::Ui)) {
     Frame::new()
         .fill(palette.card_bg)

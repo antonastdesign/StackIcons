@@ -770,7 +770,7 @@ fn load_stock_recycle_icon(ctx: &egui::Context, full: bool) -> Option<egui::Text
         let _ = DestroyIcon(hicon);
 
         let mut rgba = Vec::with_capacity((size * size * 4) as usize);
-        for chunk in raw_bgra.chunks_exact(4) {
+        for chunk in raw_bgra.as_chunks::<4>().0 {
             rgba.push(chunk[2]);
             rgba.push(chunk[1]);
             rgba.push(chunk[0]);

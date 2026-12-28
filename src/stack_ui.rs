@@ -24,6 +24,7 @@ pub struct StackFlyoutApp {
     all_items: Vec<StackItem>,
     filtered_items: Vec<StackItem>,
     search_query: String,
+    selected_index: Option<usize>,
     icon_cache: IconCache,
     layout: Option<ActiveLayout>,
     start_time: Instant,
@@ -41,6 +42,7 @@ impl StackFlyoutApp {
             filtered_items: items.clone(),
             all_items: items,
             search_query: String::new(),
+            selected_index: None,
             icon_cache: IconCache::default(),
             layout: None,
             start_time: Instant::now(),
@@ -52,6 +54,7 @@ impl StackFlyoutApp {
     fn update_filter(&mut self) {
         if self.search_query.is_empty() {
             self.filtered_items = self.all_items.clone();
+            self.selected_index = None;
         } else {
             let q = self.search_query.to_lowercase();
             self.filtered_items = self
@@ -60,7 +63,61 @@ impl StackFlyoutApp {
                 .filter(|item| item.name.to_lowercase().contains(&q))
                 .cloned()
                 .collect();
+            self.selected_index = if self.filtered_items.is_empty() {
+                None
+            } else {
+                Some(0)
+            };
         }
+    }
+
+    fn move_selection(&mut self, key: egui::Key) {
+        let len = self.filtered_items.len();
+        if len == 0 {
+            self.selected_index = None;
+            return;
+        }
+
+        let cols = match &self.layout {
+            Some(ActiveLayout::Grid(grid)) => grid.columns.max(1),
+            _ => 1,
+        };
+
+        let Some(cur) = self.selected_index else {
+            self.selected_index = Some(0);
+            return;
+        };
+
+        let next = match &self.layout {
+            Some(ActiveLayout::Grid(_)) => match key {
+                egui::Key::ArrowRight => (cur + 1) % len,
+                egui::Key::ArrowLeft => (cur + len - 1) % len,
+                egui::Key::ArrowDown => {
+                    if cur + cols < len {
+                        cur + cols
+                    } else {
+                        cur % cols
+                    }
+                }
+                egui::Key::ArrowUp => {
+                    if cur >= cols {
+                        cur - cols
+                    } else {
+                        let col = cur % cols;
+                        let last_row_start = ((len - 1) / cols) * cols;
+                        (last_row_start + col).min(len - 1)
+                    }
+                }
+                _ => cur,
+            },
+            _ => match key {
+                egui::Key::ArrowDown | egui::Key::ArrowRight => (cur + 1) % len,
+                egui::Key::ArrowUp | egui::Key::ArrowLeft => (cur + len - 1) % len,
+                _ => cur,
+            },
+        };
+
+        self.selected_index = Some(next);
     }
 
     fn open_settings(&self) {
@@ -108,36 +165,84 @@ impl eframe::App for StackFlyoutApp {
             ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
         }
 
-        // Закрытие по Esc или при потере фокуса (клик мимо стека)
+        // Закрытие по Esc (или сброс активного поиска при первом нажатии Esc)
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-            return;
+            if !self.search_query.is_empty() {
+                self.search_query.clear();
+                self.update_filter();
+            } else {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                return;
+            }
         }
 
         let focused = ctx.input(|i| i.viewport().focused.unwrap_or(true));
         if focused {
             self.has_gained_focus = true;
-        } else if self.has_gained_focus && !self.shell_menu_open {
+        } else if self.has_gained_focus
+            && !self.shell_menu_open
+            && self.start_time.elapsed().as_millis() > 350
+        {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return;
         }
 
-        // Быстрая фильтрация при вводе текста с клавиатуры
+        // Обработка клавиатуры: ввод поиска, навигация стрелками и запуск по Enter
         let mut filter_dirty = false;
+        let mut nav_key: Option<egui::Key> = None;
+        let mut enter_pressed = false;
+
         ctx.input(|i| {
             for ev in &i.events {
                 if let egui::Event::Text(txt) = ev {
-                    self.search_query.push_str(txt);
-                    filter_dirty = true;
+                    let filtered_chars: String = txt.chars().filter(|c| !c.is_control()).collect();
+                    if !filtered_chars.is_empty() {
+                        self.search_query.push_str(&filtered_chars);
+                        filter_dirty = true;
+                    }
                 }
             }
             if i.key_pressed(egui::Key::Backspace) && !self.search_query.is_empty() {
                 self.search_query.pop();
                 filter_dirty = true;
             }
+            for key in [
+                egui::Key::ArrowUp,
+                egui::Key::ArrowDown,
+                egui::Key::ArrowLeft,
+                egui::Key::ArrowRight,
+            ] {
+                if i.key_pressed(key) {
+                    nav_key = Some(key);
+                }
+            }
+            if i.key_pressed(egui::Key::Enter) {
+                enter_pressed = true;
+            }
         });
+
         if filter_dirty {
             self.update_filter();
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        }
+        if let Some(key) = nav_key {
+            self.move_selection(key);
+        }
+        if enter_pressed && !self.shell_menu_open {
+            let launch_idx = self.selected_index.or({
+                if !self.filtered_items.is_empty() {
+                    Some(0)
+                } else {
+                    None
+                }
+            });
+            if let Some(idx) = launch_idx {
+                if let Some(item) = self.filtered_items.get(idx) {
+                    launch_item(&item.path);
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    return;
+                }
+            }
         }
 
         let is_dark = ctx.style().visuals.dark_mode;
@@ -186,6 +291,120 @@ impl eframe::App for StackFlyoutApp {
 }
 
 impl StackFlyoutApp {
+    /// Отрисовывает компактное поле поиска в стиле WinUI 3 TextBox
+    fn draw_winui_search_box(
+        &mut self,
+        ui: &mut egui::Ui,
+        palette: &WinUiPalette,
+        prefix_label: &str,
+        width: f32,
+    ) -> Rect {
+        let is_dark = ui.style().visuals.dark_mode;
+        let box_height = 30.0;
+        let w = width.max(80.0);
+        let (box_rect, resp) = ui.allocate_exact_size(Vec2::new(w, box_height), Sense::click());
+
+        let input_bg = if is_dark {
+            Color32::from_rgba_unmultiplied(45, 45, 48, 235)
+        } else {
+            Color32::from_rgba_unmultiplied(255, 255, 255, 240)
+        };
+        let border_color = if is_dark {
+            Color32::from_rgba_unmultiplied(255, 255, 255, 28)
+        } else {
+            Color32::from_rgba_unmultiplied(0, 0, 0, 26)
+        };
+
+        ui.painter().rect(
+            box_rect,
+            CornerRadius::same(6),
+            input_bg,
+            Stroke::new(1.0, border_color),
+            egui::StrokeKind::Inside,
+        );
+
+        // Акцентная нижняя полоска фокуса WinUI 3 (2 px)
+        let accent_bar = Rect::from_min_max(
+            Pos2::new(box_rect.min.x + 2.0, box_rect.max.y - 2.0),
+            Pos2::new(box_rect.max.x - 2.0, box_rect.max.y),
+        );
+        ui.painter()
+            .rect_filled(accent_bar, CornerRadius::same(2), palette.accent);
+
+        // Векторная иконка лупы WinUI 3
+        let lens_center = Pos2::new(box_rect.min.x + 14.5, box_rect.center().y - 1.0);
+        let lens_radius = 4.2;
+        ui.painter().circle_stroke(
+            lens_center,
+            lens_radius,
+            Stroke::new(1.3, palette.text_secondary),
+        );
+        ui.painter().line_segment(
+            [
+                Pos2::new(lens_center.x + 3.0, lens_center.y + 3.0),
+                Pos2::new(lens_center.x + 6.2, lens_center.y + 6.2),
+            ],
+            Stroke::new(1.4, palette.text_secondary),
+        );
+
+        // Текст «Поиск: запрос» (без сложного LayoutJob)
+        let display_text = format!("{} {}", prefix_label, self.search_query);
+        let text_galley = ui.painter().layout_no_wrap(
+            display_text,
+            egui::FontId::proportional(12.5),
+            palette.text_primary,
+        );
+        let text_clip = Rect::from_min_max(
+            Pos2::new(box_rect.min.x + 30.0, box_rect.min.y),
+            Pos2::new(
+                (box_rect.max.x - 28.0).max(box_rect.min.x + 34.0),
+                box_rect.max.y,
+            ),
+        );
+        ui.painter().with_clip_rect(text_clip).galley(
+            Pos2::new(
+                box_rect.min.x + 30.0,
+                box_rect.center().y - text_galley.size().y * 0.5,
+            ),
+            text_galley,
+            palette.text_primary,
+        );
+
+        // Кнопка очистки «×» справа внутри поля
+        let clear_rect = Rect::from_center_size(
+            Pos2::new(box_rect.max.x - 15.0, box_rect.center().y),
+            Vec2::splat(20.0),
+        );
+        let pointer_in_clear = resp
+            .hover_pos()
+            .map(|p| clear_rect.contains(p))
+            .unwrap_or(false);
+        if pointer_in_clear {
+            ui.painter()
+                .rect_filled(clear_rect, CornerRadius::same(4), palette.item_hover);
+        }
+        // Векторный крестик очистки «×»
+        let cx = clear_rect.center().x;
+        let cy = clear_rect.center().y;
+        let d = 3.5;
+        let cross_stroke = Stroke::new(1.3, palette.text_secondary);
+        ui.painter().line_segment(
+            [Pos2::new(cx - d, cy - d), Pos2::new(cx + d, cy + d)],
+            cross_stroke,
+        );
+        ui.painter().line_segment(
+            [Pos2::new(cx + d, cy - d), Pos2::new(cx - d, cy + d)],
+            cross_stroke,
+        );
+
+        if resp.clicked() && pointer_in_clear {
+            self.search_query.clear();
+            self.update_filter();
+        }
+
+        box_rect
+    }
+
     fn render_grid(
         &mut self,
         ui: &mut egui::Ui,
@@ -224,12 +443,9 @@ impl StackFlyoutApp {
         }
 
         if !self.search_query.is_empty() {
-            child_ui.label(
-                egui::RichText::new(format!("{} {}", t.search_prefix, self.search_query))
-                    .size(12.0)
-                    .color(palette.accent),
-            );
-            child_ui.add_space(4.0);
+            let search_w = child_ui.available_width();
+            self.draw_winui_search_box(&mut child_ui, palette, t.search_prefix, search_w);
+            child_ui.add_space(8.0);
         }
 
         if self.filtered_items.is_empty() {
@@ -246,23 +462,38 @@ impl StackFlyoutApp {
         let items_snapshot = self.filtered_items.clone();
         let cols = grid.columns;
         let cell_size = grid.cell_size;
+        let mouse_moved = ctx.input(|i| i.pointer.delta().length_sq() > 0.1);
 
         egui::ScrollArea::vertical()
-            .max_height(inner_rect.height())
             .max_height(child_ui.available_height())
             .show(&mut child_ui, |ui| {
-                for row_items in items_snapshot.chunks(cols) {
+                for (row_idx, row_items) in items_snapshot.chunks(cols).enumerate() {
                     ui.horizontal(|ui| {
-                        for item in row_items {
+                        for (col_idx, item) in row_items.iter().enumerate() {
+                            let item_idx = row_idx * cols + col_idx;
                             let (cell_rect, resp) =
                                 ui.allocate_exact_size(cell_size, Sense::click());
 
-                            if resp.hovered() {
+                            if resp.hovered() && mouse_moved {
+                                self.selected_index = Some(item_idx);
+                            }
+
+                            let is_selected = self.selected_index == Some(item_idx);
+                            if is_selected {
+                                ui.scroll_to_rect(cell_rect, None);
+                            }
+
+                            if resp.hovered() || is_selected {
+                                let border = if is_selected && !resp.hovered() {
+                                    Stroke::new(1.2, palette.accent)
+                                } else {
+                                    Stroke::new(1.0, palette.card_border)
+                                };
                                 ui.painter().rect(
                                     cell_rect,
                                     CornerRadius::same(8),
                                     palette.item_hover,
-                                    Stroke::new(1.0, palette.card_border),
+                                    border,
                                     egui::StrokeKind::Inside,
                                 );
                             }
@@ -270,7 +501,11 @@ impl StackFlyoutApp {
                             // Иконка 48x48 по центру сверху
                             let icon_center =
                                 Pos2::new(cell_rect.center().x, cell_rect.min.y + 30.0);
-                            let icon_size = if resp.hovered() { 51.0 } else { 48.0 };
+                            let icon_size = if resp.hovered() || is_selected {
+                                51.0
+                            } else {
+                                48.0
+                            };
                             let icon_rect =
                                 Rect::from_center_size(icon_center, Vec2::splat(icon_size));
 
@@ -340,6 +575,7 @@ impl StackFlyoutApp {
         ease: f32,
         interactive_rects: &mut Vec<Rect>,
     ) {
+        let mouse_moved = ctx.input(|i| i.pointer.delta().length_sq() > 0.1);
         let items_snapshot = self.filtered_items.clone();
         for (i, item) in items_snapshot.iter().enumerate() {
             let Some(&target_pos) = fan.item_targets.get(i) else {
@@ -352,19 +588,7 @@ impl StackFlyoutApp {
             let icon_rect = Rect::from_center_size(current_pos, Vec2::splat(48.0));
             let resp = ui.allocate_rect(icon_rect, Sense::click());
             let hovered = resp.hovered();
-            let draw_icon_rect = if hovered {
-                Rect::from_center_size(current_pos, Vec2::splat(54.0))
-            } else {
-                icon_rect
-            };
-            if let Some(tex) = self.icon_cache.get_or_load_file_icon(ctx, &item.path) {
-                ui.painter().image(
-                    tex.id(),
-                    draw_icon_rect,
-                    Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
-                    Color32::WHITE,
-                );
-            }
+
             // Подпись в компактной скруглённой плашке WinUI 3
             let galley = ui.painter().layout_no_wrap(
                 item.name.clone(),
@@ -383,9 +607,29 @@ impl StackFlyoutApp {
             interactive_rects.push(pill_rect);
 
             let pill_resp = ui.allocate_rect(pill_rect, Sense::click());
-            let is_active = hovered || pill_resp.hovered();
+            let pointer_active = hovered || pill_resp.hovered();
+            if pointer_active && mouse_moved {
+                self.selected_index = Some(i);
+            }
+            let is_selected = self.selected_index == Some(i);
+            let is_active = pointer_active || is_selected;
+
+            let draw_icon_rect = if is_active {
+                Rect::from_center_size(current_pos, Vec2::splat(54.0))
+            } else {
+                icon_rect
+            };
+            if let Some(tex) = self.icon_cache.get_or_load_file_icon(ctx, &item.path) {
+                ui.painter().image(
+                    tex.id(),
+                    draw_icon_rect,
+                    Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                    Color32::WHITE,
+                );
+            }
+
             let border = if is_active {
-                Stroke::new(1.2, palette.accent)
+                Stroke::new(1.4, palette.accent)
             } else {
                 Stroke::new(1.0, palette.flyout_border)
             };
@@ -401,6 +645,7 @@ impl StackFlyoutApp {
                 galley,
                 palette.text_primary,
             );
+
             if resp.clicked() || pill_resp.clicked() {
                 launch_item(&item.path);
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -495,7 +740,7 @@ fn show_windows_shell_context_menu(path: &std::path::Path) -> bool {
                                 PCWSTR::null(),
                                 PCWSTR(title.as_ptr()),
                             )
-                            .unwrap_or(HWND::default());
+                            .unwrap_or_default();
                             if !hwnd.is_invalid() {
                                 let _ = SetForegroundWindow(hwnd);
                             }

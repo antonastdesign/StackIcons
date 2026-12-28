@@ -4,58 +4,39 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum DisplayMode {
+    #[default]
     Auto,
     Fan,
     Grid,
 }
 
-impl Default for DisplayMode {
-    fn default() -> Self {
-        Self::Auto
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum ThemeSetting {
+    #[default]
     System,
     Light,
     Dark,
 }
 
-impl Default for ThemeSetting {
-    fn default() -> Self {
-        Self::System
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum AppLanguage {
+    #[default]
     System,
     Russian,
     Belarusian,
     English,
+    French,
 }
 
-impl Default for AppLanguage {
-    fn default() -> Self {
-        Self::System
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum DockPosition {
+    #[default]
     Bottom,
     Top,
     Left,
     Right,
-}
-
-impl Default for DockPosition {
-    fn default() -> Self {
-        Self::Bottom
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

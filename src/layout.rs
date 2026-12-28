@@ -84,7 +84,7 @@ pub fn calculate_grid_layout(
     show_title: bool,
 ) -> GridLayout {
     let cols = desired_cols.max(1).min(item_count.max(1));
-    let rows = ((item_count.max(1) + cols - 1) / cols).max(1);
+    let rows = item_count.max(1).div_ceil(cols).max(1);
 
     let cell_size = Vec2::new(92.0, 94.0);
     let spacing = Vec2::new(8.0, 8.0);

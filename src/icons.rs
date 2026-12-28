@@ -17,16 +17,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     DestroyIcon, GetIconInfo, PrivateExtractIconsW, HICON, ICONINFO,
 };
 
+#[derive(Default)]
 pub struct IconCache {
     textures: HashMap<String, TextureHandle>,
-}
-
-impl Default for IconCache {
-    fn default() -> Self {
-        Self {
-            textures: HashMap::new(),
-        }
-    }
 }
 
 impl IconCache {
@@ -206,10 +199,10 @@ unsafe fn hicon_to_color_image(hicon: HICON) -> Option<ColorImage> {
             if lines == 0 {
                 None
             } else {
-                let has_alpha = bgra.chunks_exact(4).any(|px| px[3] != 0);
+                let has_alpha = bgra.as_chunks::<4>().0.iter().any(|px| px[3] != 0);
                 let mut rgba = Vec::with_capacity(pixel_count * 4);
 
-                for px in bgra.chunks_exact(4) {
+                for px in bgra.as_chunks::<4>().0 {
                     let b = px[0];
                     let g = px[1];
                     let r = px[2];

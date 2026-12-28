@@ -91,11 +91,11 @@ fn find_repo_release_tag(html: &str, prefix: &str) -> Option<String> {
         let tag_start = search_from + pos + prefix.len();
         let slice = &html[tag_start..];
         let end = slice
-            .find(|c: char| matches!(c, '"' | '\'' | '/' | '?' | '#' | '<' | '>' | ' '))
+            .find(['"', '\'', '/', '?', '#', '<', '>', ' '])
             .unwrap_or(slice.len());
         let raw_tag = &slice[..end];
         if let Some(ver) = parse_semver(raw_tag) {
-            if best.as_ref().map_or(true, |(b_ver, _)| ver > *b_ver) {
+            if best.as_ref().is_none_or(|(b_ver, _)| ver > *b_ver) {
                 let clean = raw_tag.trim_start_matches(['v', 'V']);
                 best = Some((ver, format!("v{}", clean)));
             }

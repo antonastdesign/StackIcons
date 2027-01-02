@@ -93,3 +93,41 @@ pub fn set_dock_autostart(enable: bool) -> Result<()> {
     }
     Ok(())
 }
+const WATCHER_RUN_NAME: &str = "StackIconsWatcher";
+
+/// Включает или отключает автозапуск фонового наблюдателя (`stack_icons.exe --desktop-watcher`)
+pub fn set_watcher_autostart(enable: bool) -> Result<()> {
+    unsafe {
+        let subkey = to_wide_str(RUN_SUBKEY);
+        let val_name = to_wide_str(WATCHER_RUN_NAME);
+        let mut hkey = HKEY::default();
+
+        RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            PCWSTR(subkey.as_ptr()),
+            0,
+            KEY_WRITE,
+            &mut hkey,
+        )
+        .ok()
+        .context("Не удалось открыть ветку автозагрузки в реестре")?;
+
+        if enable {
+            let exe = std::env::current_exe().context("Не удалось определить путь к .exe")?;
+            let cmd = format!("\"{}\" --desktop-watcher", exe.to_string_lossy());
+            let cmd_wide = to_wide_str(&cmd);
+            let byte_len = (cmd_wide.len() * 2) as u32;
+            let bytes =
+                std::slice::from_raw_parts(cmd_wide.as_ptr() as *const u8, byte_len as usize);
+
+            let res = RegSetValueExW(hkey, PCWSTR(val_name.as_ptr()), 0, REG_SZ, Some(bytes));
+            let _ = RegCloseKey(hkey);
+            res.ok()
+                .context("Не удалось записать параметр автозапуска наблюдателя")?;
+        } else {
+            let _ = RegDeleteValueW(hkey, PCWSTR(val_name.as_ptr()));
+            let _ = RegCloseKey(hkey);
+        }
+    }
+    Ok(())
+}

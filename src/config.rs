@@ -110,6 +110,8 @@ pub struct AppConfig {
     #[serde(default = "default_true")]
     pub show_stack_title_in_grid: bool,
     #[serde(default)]
+    pub watch_desktop: bool,
+    #[serde(default)]
     pub stacks: Vec<StackProfile>,
     #[serde(default)]
     pub desktop_positions: HashMap<String, (i32, i32)>,
@@ -138,6 +140,7 @@ impl Default for AppConfig {
             language: AppLanguage::System,
             show_stack_title_in_grid: true,
             last_update_check_ts: None,
+             watch_desktop: false,
         }
     }
 }
@@ -245,6 +248,15 @@ impl AppConfig {
 
     pub fn find_stack(&self, id: &str) -> Option<&StackProfile> {
         self.stacks.iter().find(|s| s.id == id)
+    }
+
+    pub fn needs_desktop_watcher(&self) -> bool {
+        self.watch_desktop
+            || (!self.dock_mode
+                && matches!(
+                    self.stack_open_trigger,
+                    StackOpenTrigger::Hover | StackOpenTrigger::SingleClick
+                ))
     }
 }
 fn user_documents_dir() -> Option<PathBuf> {

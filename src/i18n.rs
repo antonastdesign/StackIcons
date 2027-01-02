@@ -117,6 +117,18 @@ pub struct Strings {
     pub trigger_single_click: &'static str,
     pub trigger_double_click: &'static str,
 
+    // В pub struct Strings:
+    pub watch_desktop_title: &'static str,
+    pub watch_desktop_subtitle: &'static str,
+    pub new_shortcut_window_title: &'static str,
+    pub new_shortcut_prompt: &'static str,
+    pub btn_keep: &'static str,
+    pub btn_delete: &'static str,
+    pub btn_move_to_stack: &'static str,
+    pub select_target_stacks: &'static str,
+    pub btn_move_apply: &'static str,
+
+
     // О программе
     pub about_section: &'static str,
     pub about_copyright: &'static str,
@@ -259,6 +271,15 @@ static STRINGS_RU: Strings = Strings {
     trigger_single_click: "Один щелчок",
     trigger_double_click: "Двойной щелчок",
 
+    watch_desktop_title: "Следить за рабочим столом",
+    watch_desktop_subtitle: "Уведомлять о появлении новых ярлыков и предлагать перенести их в стек",
+    new_shortcut_window_title: "Stack Icons — Новый ярлык",
+    new_shortcut_prompt: "Появился ярлык на рабочем столе. Что хотите с ним сделать?",
+    btn_keep: "Оставить",
+    btn_delete: "Удалить",
+    btn_move_to_stack: "Перенести в стек",
+    select_target_stacks: "Выберите один или несколько стеков:",
+    btn_move_apply: "Перенести",
 
 
     about_section: "О программе",
@@ -392,6 +413,16 @@ static STRINGS_BE: Strings = Strings {
     trigger_single_click: "Адзін пстрык",
     trigger_double_click: "Падвойны пстрык",
 
+        watch_desktop_title: "Сачыць за працоўным сталом",
+    watch_desktop_subtitle: "Паведамляць пра з'яўленне новых ярлыкоў і прапаноўваць перанесці іх у стэк",
+    new_shortcut_window_title: "Stack Icons — Новы ярлык",
+    new_shortcut_prompt: "З'явіўся ярлык на працоўным стале. Што хочаце з ім зрабіць?",
+    btn_keep: "Пакінуць",
+    btn_delete: "Выдаліць",
+    btn_move_to_stack: "Перанесці ў стэк",
+    select_target_stacks: "Выберыце адзін або некалькі стэкаў:",
+    btn_move_apply: "Перанесці",
+
 
     about_section: "Пра праграму",
     about_copyright: "© 2026 Антон Астафураў. Усе правы абаронены.",
@@ -522,6 +553,17 @@ static STRINGS_EN: Strings = Strings {
     trigger_single_click: "Single click",
     trigger_double_click: "Double click",
 
+        watch_desktop_title: "Watch desktop",
+    watch_desktop_subtitle: "Notify when new shortcuts appear and offer to move them into a stack",
+    new_shortcut_window_title: "Stack Icons — New Shortcut",
+    new_shortcut_prompt: "A new shortcut appeared on the desktop. What would you like to do with it?",
+    btn_keep: "Keep",
+    btn_delete: "Delete",
+    btn_move_to_stack: "Move to stack",
+    select_target_stacks: "Select one or more stacks:",
+    btn_move_apply: "Move",
+
+
     about_section: "About",
     about_copyright: "© 2026 Anton Astafurov. All rights reserved.",
     about_desc: "Modern desktop stack manager and Dock bar for Windows.",
@@ -647,6 +689,17 @@ static STRINGS_FR: Strings = Strings {
     trigger_hover: "Survol du curseur",
     trigger_single_click: "Simple clic",
     trigger_double_click: "Double clic",
+
+        watch_desktop_title: "Surveiller le bureau",
+    watch_desktop_subtitle: "Notifier l'apparition de nouveaux raccourcis et proposer de les déplacer vers une pile",
+    new_shortcut_window_title: "Stack Icons — Nouveau raccourci",
+    new_shortcut_prompt: "Un nouveau raccourci est apparu sur le bureau. Que souhaitez-vous en faire ?",
+    btn_keep: "Conserver",
+    btn_delete: "Supprimer",
+    btn_move_to_stack: "Déplacer vers une pile",
+    select_target_stacks: "Sélectionnez une ou plusieurs piles :",
+    btn_move_apply: "Déplacer",
+
 
 
     about_section: "À propos",

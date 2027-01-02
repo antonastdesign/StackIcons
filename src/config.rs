@@ -39,6 +39,14 @@ pub enum DockPosition {
     Right,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum StackOpenTrigger {
+    Hover,
+    #[default]
+    SingleClick,
+    DoubleClick,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StackProfile {
     pub id: String,
@@ -88,6 +96,8 @@ pub struct AppConfig {
     #[serde(default)]
     pub theme: ThemeSetting,
     #[serde(default)]
+    pub stack_open_trigger: StackOpenTrigger,
+    #[serde(default)]
     pub dock_mode: bool,
     #[serde(default)]
     pub dock_recycle_bin: bool,
@@ -118,6 +128,7 @@ impl Default for AppConfig {
         Self {
             theme: ThemeSetting::System,
             dock_mode: false,
+            stack_open_trigger: StackOpenTrigger::SingleClick,
             dock_position: DockPosition::Bottom,
             stacks: Vec::new(),
             desktop_positions: HashMap::new(),

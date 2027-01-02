@@ -1,4 +1,4 @@
-use crate::config::{AppConfig, DockPosition};
+use crate::config::{AppConfig, DockPosition, StackOpenTrigger};
 use crate::desktop_icons::restore_stacks_to_desktop;
 use crate::i18n::{resolve_lang, tr};
 use crate::icons::IconCache;
@@ -43,6 +43,7 @@ pub struct DockApp {
     recycle_full_tex: Option<egui::TextureHandle>,
     recycle_is_full: bool,
     ctx_menu: Option<DockContextMenuState>,
+    last_hovered_stack: Option<String>,
 }
 
 impl DockApp {
@@ -66,6 +67,7 @@ impl DockApp {
             recycle_full_tex: None,
             recycle_is_full: is_recycle_bin_full(),
             ctx_menu: None,
+            last_hovered_stack: None,
         }
     }
     fn toggle_stack(&mut self, stack_id: &str) {
@@ -307,7 +309,16 @@ impl eframe::App for DockApp {
                             palette.text_primary,
                         );
 
-                        if resp.clicked() {
+                        let triggered = match self.config.stack_open_trigger {
+                            StackOpenTrigger::Hover => {
+                                resp.hovered()
+                                    && self.last_hovered_stack.as_deref() != Some(stack.id.as_str())
+                            }
+                            StackOpenTrigger::SingleClick => resp.clicked(),
+                            StackOpenTrigger::DoubleClick => resp.double_clicked(),
+                        };
+
+                        if triggered {
                             stack_to_open = Some(stack.id.clone());
                             self.ctx_menu = None;
                         }
@@ -450,6 +461,15 @@ impl eframe::App for DockApp {
                         render_items(ui, &mut self.icon_cache);
                     });
                 }
+
+                self.last_hovered_stack = hovered_tooltip.as_ref().and_then(|(name, _)| {
+                    self.config
+                        .stacks
+                        .iter()
+                        .find(|s| s.name == *name)
+                        .map(|s| s.id.clone())
+                });
+
                 if let Some(id) = stack_to_open {
                     self.toggle_stack(&id);
                 }

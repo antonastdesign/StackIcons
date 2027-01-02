@@ -111,6 +111,11 @@ pub struct Strings {
     pub dock_recycle_bin: &'static str,
     pub stacks_moved_to_dock: &'static str,
     pub stacks_restored_to_desktop: &'static str,
+    pub open_trigger_title: &'static str,
+    pub open_trigger_subtitle: &'static str,
+    pub trigger_hover: &'static str,
+    pub trigger_single_click: &'static str,
+    pub trigger_double_click: &'static str,
 
     // О программе
     pub about_section: &'static str,
@@ -248,6 +253,12 @@ static STRINGS_RU: Strings = Strings {
     dock_recycle_bin: "Переместить Корзину в Док",
     stacks_moved_to_dock: "Стеки собраны в Док, координаты на столе сохранены",
     stacks_restored_to_desktop: "Ярлыки стеков возвращены на рабочий стол",
+    open_trigger_title: "Открытие стека",
+    open_trigger_subtitle: "Выберите тип открытия",
+    trigger_hover: "Наведение курсора",
+    trigger_single_click: "Один щелчок",
+    trigger_double_click: "Двойной щелчок",
+
 
 
     about_section: "О программе",
@@ -375,6 +386,12 @@ static STRINGS_BE: Strings = Strings {
     dock_recycle_bin: "Перамясціць Кошык у Док",
     stacks_moved_to_dock: "Стэкі сабраны ў Док, каардынаты на стале захаваны",
     stacks_restored_to_desktop: "Ярлыкі стэкаў вернуты на працоўны стол",
+    open_trigger_title: "Адкрыццё стэка",
+    open_trigger_subtitle: "Выберыце тып адкрыцця",
+    trigger_hover: "Навядзенне курсора",
+    trigger_single_click: "Адзін пстрык",
+    trigger_double_click: "Падвойны пстрык",
+
 
     about_section: "Пра праграму",
     about_copyright: "© 2026 Антон Астафураў. Усе правы абаронены.",
@@ -498,6 +515,13 @@ static STRINGS_EN: Strings = Strings {
     dock_recycle_bin: "Move Recycle Bin to Dock",
     stacks_moved_to_dock: "Stacks moved to Dock, desktop positions saved",
     stacks_restored_to_desktop: "Stack shortcuts restored to desktop",
+
+    open_trigger_title: "Open stack",
+    open_trigger_subtitle: "Choose opening trigger",
+    trigger_hover: "Hover",
+    trigger_single_click: "Single click",
+    trigger_double_click: "Double click",
+
     about_section: "About",
     about_copyright: "© 2026 Anton Astafurov. All rights reserved.",
     about_desc: "Modern desktop stack manager and Dock bar for Windows.",
@@ -617,6 +641,13 @@ static STRINGS_FR: Strings = Strings {
     dock_recycle_bin: "Déplacer la Corbeille dans le Dock",
     stacks_moved_to_dock: "Piles regroupées dans le Dock, positions sur le bureau enregistrées",
     stacks_restored_to_desktop: "Raccourcis des piles restaurés sur le bureau",
+
+    open_trigger_title: "Ouverture de la pile",
+    open_trigger_subtitle: "Choisissez le mode d'ouverture",
+    trigger_hover: "Survol du curseur",
+    trigger_single_click: "Simple clic",
+    trigger_double_click: "Double clic",
+
 
     about_section: "À propos",
     about_copyright: "© 2026 Anton Astafurov. Tous droits réservés.",

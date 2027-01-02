@@ -1,6 +1,6 @@
 use crate::autostart::{ensure_user_icons_dir, is_dock_autostart_enabled, set_dock_autostart};
 use crate::config::{
-    AppConfig, AppLanguage, DisplayMode, DockPosition, StackProfile, ThemeSetting,
+    AppConfig, AppLanguage, DisplayMode, DockPosition, StackOpenTrigger, StackProfile, ThemeSetting,
 };
 use crate::desktop_icons::{
     move_stacks_to_dock, restore_stacks_to_desktop, set_desktop_recycle_bin_hidden,
@@ -936,6 +936,40 @@ impl SettingsApp {
                             palette,
                         ) {
                             apply_theme_preference(ctx, self.config.theme);
+                            self.save_quietly();
+                        }
+                    },
+                );
+
+                ui.add_space(6.0);
+
+                // Карточка: Открытие стека
+                winui_settings_card(
+                    ui,
+                    palette,
+                    |p, c, col| draw_fluent_glyph(p, c, "\u{E8B0}", 16.0, col),
+                    t.open_trigger_title,
+                    t.open_trigger_subtitle,
+                    |ui| {
+                        let trigger_label = match self.config.stack_open_trigger {
+                            StackOpenTrigger::Hover => t.trigger_hover,
+                            StackOpenTrigger::SingleClick => t.trigger_single_click,
+                            StackOpenTrigger::DoubleClick => t.trigger_double_click,
+                        };
+                        let options = [
+                            (StackOpenTrigger::Hover, t.trigger_hover),
+                            (StackOpenTrigger::SingleClick, t.trigger_single_click),
+                            (StackOpenTrigger::DoubleClick, t.trigger_double_click),
+                        ];
+                        if winui_combobox(
+                            ui,
+                            "settings_open_trigger_combo",
+                            &mut self.config.stack_open_trigger,
+                            trigger_label,
+                            &options,
+                            215.0,
+                            palette,
+                        ) {
                             self.save_quietly();
                         }
                     },
